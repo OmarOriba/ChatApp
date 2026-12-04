@@ -31,3 +31,16 @@ Run the same test with `chat.persist=true` and `chat.persist=false`.
 | off | | |
 
 ## Optional: near vs far from the Wi-Fi router (phones; use ack RTT)
+
+
+## Raw load-test runs
+
+### Run 1 - HTTP, 5 clients
+Setup: laptop = FILL IN (Windows key > "About your PC" > Device name / Processor), network = FILL IN (home Wi-Fi or hotspot), server and load tool both on the same laptop, date = 2026-12-04
+Command: java perf/LoadTestClient.java http 5 40
+
+| protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| http | 5 | 200 | 21.99 | 92.47 | 17.90 | 6.21 | 79.55 | 376.28 | 0 | 0 | 0 | 58.5 |
+
+Reading: 200 of 200 messages delivered, no duplicates, no errors.
