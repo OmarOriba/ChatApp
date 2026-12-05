@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# added by Member 4
+target/
+data/
+*.log
+.idea/

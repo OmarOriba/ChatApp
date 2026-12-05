@@ -1,1 +1,59 @@
-# ChatApp
+# GUC Chat - CSEN 503 Project (Winter 2026)
+Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
+
+> Each member writes THEIR OWN section (bullets, not paragraphs). Whole file must print to <= 3 pages, 11-12 pt.
+
+## 1. Architecture overview  (Member 2: add diagram)
+- ...
+
+## 2. Network / link layer  (Member 1)
+- Wi-Fi LAN, IPv4 from DHCP, server binds 0.0.0.0:8080, phones open http://<laptop-ip>:8080
+
+## 3. Transport layer and reliability  (Member 1)
+- TCP, WebSocket, ack, ids, closed sockets
+
+## 4. Application layer  (Member 1 + 4)
+### Protocol 1 - JSON over WebSocket  (Member 1)
+- message types table
+### Protocol 2 - HTTP REST + SSE  (Member 4)
+- Second application-layer protocol: HTTP, as REST endpoints plus Server-Sent Events (SSE). It uses the same JSON message as the WebSocket protocol.
+- Both protocols call the same MessageService, so saving, de-duplication, sequence numbers and sync are written once.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/messages` | Send a message. The response is the ack: `{type, id, seq}` |
+| `GET /api/messages?user=U&after=N` | Fetch everything user U missed (seq greater than N) |
+| `GET /api/stream?user=U` | SSE: the server keeps one connection open and pushes new messages |
+
+- No duplicates: sending the same message `id` again returns the same `seq` and nothing is delivered twice.
+- No loss: if the ack never arrives, the client re-sends the same `id`, which is safe because of the duplicate check.
+- Offline sync: when the page uses `EventSource`, the browser reconnects by itself and sends `Last-Event-ID` (the last `seq` it got). The server replays everything after it.
+- Difference from WebSocket: HTTP sends a request and waits for a response (with headers each time) and needs an extra open connection for receiving. WebSocket keeps one connection for both directions.
+- Full endpoint description: see docs/PROTOCOL-http.md.
+
+## 5. Extra features
+- Registration + persistent database + offline sync (Member 3)
+- Group chat (Member 1)
+
+## 6. Monitoring  (Member 4)
+- `GET /stats` returns live numbers as JSON, and `stats.html` shows them as cards that refresh every second.
+- Numbers shown: active WebSocket connections, active SSE connections, peak connections, total connections ever, total messages, and messages per second.
+- Counters use `AtomicInteger` and `AtomicLong`, because many client threads update the same object at the same time and a normal `count++` can lose updates.
+- Messages per second is calculated over a sliding 10-second window of message timestamps.
+
+## 7. Performance  (Member 4, with everyone)
+- Tool: `perf/LoadTestClient.java` opens N fake clients that send messages in a ring and measures ack latency, delivery latency, lost messages and duplicates. All clients run in one program, so they share one clock.
+- Method: each test was run 3 times and the middle run is reported. Server and tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
+- HTTP results (middle of 3 runs):
+
+| Clients | Messages | Delivery avg ms | Delivery p95 ms | Lost | Dup |
+|---|---|---|---|---|---|
+| 5 | 200 | 12.46 | 24.61 | 0 | 0 |
+| 20 | 400 | 45.70 | 260.30 | 0 | 0 |
+
+- A typical message is fast (median about 5-6 ms). Average and p95 grow with 20 clients because some messages wait longer when many HTTP requests arrive at once.
+- WebSocket vs HTTP and with/without database comparisons: to be added when those parts are ready. Full data is in `perf/results.md`.
+
+## 8. How to run + who did what  (everyone)
+- JDK 21, `./mvnw spring-boot:run`, open http://<ip>:8080
+- Member 4: HTTP protocol (REST + SSE), /stats monitoring, load-test tool and performance measurements, repo setup (.gitignore, folders, README skeleton).
