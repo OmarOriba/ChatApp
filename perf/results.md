@@ -95,3 +95,11 @@ Command: java perf/LoadTestClient.java http 5 40
 | protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | http | 5 | 200 | 14.98 | 29.34 | 12.46 | 6.40 | 24.61 | 217.47 | 0 | 0 | 0 | 64.9 |
+
+### Run 7 - HTTP, 5 clients
+
+Command: `java perf/LoadTestClient.java http 5 40`
+
+| protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| http | 5 | 200 | 146.43 | 398.62 | 135.22 | 18.52 | 389.89 | 4367.21 | 0 | 0 | 0 | 22.2 |
