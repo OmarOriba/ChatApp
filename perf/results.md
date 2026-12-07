@@ -103,3 +103,20 @@ Command: `java perf/LoadTestClient.java http 5 40`
 | protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | http | 5 | 200 | 146.43 | 398.62 | 135.22 | 18.52 | 389.89 | 4367.21 | 0 | 0 | 0 | 22.2 |
+
+### Run 8 - HTTP, 5 clients (real MessageService)
+Command: java perf/LoadTestClient.java http 5 40
+
+| protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| http | 5 | 200 | 27.58 | 115.80 | 24.91 | 6.32 | 110.98 | 492.26 | 0 | 0 | 0 | 57.0 |
+
+### Run 9 - HTTP, 5 clients (real MessageService)
+Command: java perf/LoadTestClient.java http 5 40
+
+| protocol | clients | messages | ack avg ms | ack p95 | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup | errors | msg/s sent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| http | 5 | 200 | 22.14 | 94.38 | 20.19 | 6.65 | 90.55 | 424.17 | 0 | 0 | 0 | 57.4 |
+
+Note on Run 7: delivery avg 135.22 ms and max 4367 ms. Runs 8 and 9, on the same setup right after, gave 24.91 and 20.19 ms, so Run 7 looks like a one-off (the laptop was probably busy or had just woken from sleep; the cause was not confirmed).
+
