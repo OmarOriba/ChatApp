@@ -3,6 +3,7 @@
 **Setup:** laptop = OMAR-LENOVO (Intel Core i5-7200U CPU @ 2.50GHz), network = home Wi-Fi, dates = 2026-12-04 to 2026-12-07. Server and load tool ran on the same laptop (localhost).
 Command: `java perf/LoadTestClient.java <ws|http> <clients> <msgs> <host:port> <delayMs>`
 Method: each configuration was run 3 times; the middle run (by delivery average) is reported. All fake clients run in one program, so they share one clock.
+MessageService used: in-memory storage (no database) for all runs, so these numbers do not include database cost.
 Limitation: because everything ran on one laptop over localhost, these numbers do not include Wi-Fi delay.
 
 ## Metric 1 - Latency (WebSocket, 5 clients)
@@ -58,7 +59,7 @@ Observations:
 ## Raw load-test runs
 
 ### Earlier runs (Runs 1 to 6, kept for the record)
-These were made before the final MessageService was in the project, so they are not used for the reported numbers.
+Same setup as Runs 7 to 12. Kept as extra evidence; the reported numbers use the last 3 runs of each test (Runs 7-9 and 10-12).
 
 | run | clients | delivery avg ms | delivery p50 | delivery p95 | delivery max | lost | dup |
 |---|---|---|---|---|---|---|---|
@@ -83,4 +84,3 @@ Command for 20 clients: java perf/LoadTestClient.java http 20 20
 | 12 | http | 20 | 400 | 16.44 | 66.18 | 16.58 | 4.24 | 66.03 | 351.30 | 0 | 0 | 0 | 223.1 |
 
 Note on Run 7: it was much slower than Runs 8 and 9 on the same setup right after (cause not confirmed). Using the middle of the 3 runs means it does not affect the reported number.
-

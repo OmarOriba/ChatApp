@@ -44,6 +44,7 @@ Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 ## 7. Performance  (Member 4, with everyone)
 - Tool: `perf/LoadTestClient.java` opens N fake clients that send messages in a ring and measures ack latency, delivery latency, lost messages and duplicates. All clients run in one program, so they share one clock.
 - Setup: Lenovo laptop (Intel Core i5-7200U), home Wi-Fi. The server and the tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
+- Storage during these runs: in-memory (no database), so the numbers do not include database cost.
 - Method: each test was run 3 times and the middle run (by delivery average) is reported.
 - HTTP results (middle of 3 runs):
 
