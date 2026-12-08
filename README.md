@@ -31,6 +31,13 @@ Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 - Difference from WebSocket: HTTP sends a request and waits for a response (with headers each time) and needs an extra open connection for receiving. WebSocket keeps one connection for both directions.
 - Full endpoint description: see docs/PROTOCOL-http.md.
 
+## 4a. Accounts, storage and offline sync  (Member 3)
+- `POST /api/users` registers a username. Passwords are stored as BCrypt hashes; usernames are normalized to lowercase and must be unique.
+- H2 stores users and chat messages in `./data/chatapp`, so both survive server restarts. Hibernate creates or updates the schema on startup.
+- Each message gets a database-generated, persistent `seq`. Re-sending a client `id` returns the existing message and does not publish another delivery event.
+- `GET /api/messages?user=U&after=N` reads missed messages from the database. SSE reconnects replay messages after `Last-Event-ID`, so offline clients can catch up after reconnect or restart.
+- Registration request: `{"username":"omar","password":"at-least-8-chars"}`. Success returns `201 {"username":"omar"}`; invalid input returns 400 and an existing username returns 409.
+
 ## 5. Extra features
 - Registration + persistent database + offline sync (Member 3)
 - Group chat (Member 1)
@@ -55,8 +62,9 @@ Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 
 - A typical message is fast (median about 6-7 ms). The averages are similar for 5 and 20 clients, so there is no clear slowdown with more clients in these runs.
 - The slow tail (p95, max) changes a lot between runs of the same test, so we report the middle of 3 runs.
-- WebSocket vs HTTP and with/without database comparisons: to be added when those parts are ready. Full data is in `perf/results.md`.
+- The reported performance runs used the earlier in-memory implementation; database-backed comparisons have not been measured yet. Full data is in `perf/results.md`.
 
 ## 8. How to run + who did what  (everyone)
 - JDK 21, `./mvnw spring-boot:run`, open http://<ip>:8080
 - Member 4: HTTP protocol (REST + SSE), /stats monitoring, load-test tool and performance measurements, repo setup (.gitignore, folders, README skeleton).
+- Member 3: user registration, BCrypt password hashing, file-backed H2 persistence for users/messages, database-assigned message sequence numbers, duplicate-safe message save, and database-backed history/offline sync.

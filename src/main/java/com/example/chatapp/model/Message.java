@@ -1,19 +1,38 @@
 package com.example.chatapp.model;
 
-/**
- * STAND-IN (temporary) - the real Message class is Member 1's (and Member 3 adds the database annotations).
- * Same fields as docs/PROTOCOL.md: type, id, seq, from, to, text, time.
- * Plain getters/setters: Spring turns JSON into this object and back automatically.
- * DO NOT COMMIT this file if Member 1 already pushed model/Message.java.
- */
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** A chat message stored durably; seq is assigned once by the database. */
+@Entity
+@Table(name = "chat_messages")
 public class Message {
     private String type = "chat";
+
+    @Column(nullable = false, unique = true, updatable = false)
     private String id;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long seq;
+
+    @Column(name = "sender", nullable = false)
     private String from;
+
+    @Column(name = "recipient", nullable = false)
     private String to;
+
+    @Column(nullable = false, length = 10000)
     private String text;
+
+    @Column(nullable = false)
     private long time;
+
+    public Message() { }
 
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
