@@ -43,15 +43,18 @@ Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 
 ## 7. Performance  (Member 4, with everyone)
 - Tool: `perf/LoadTestClient.java` opens N fake clients that send messages in a ring and measures ack latency, delivery latency, lost messages and duplicates. All clients run in one program, so they share one clock.
-- Method: each test was run 3 times and the middle run is reported. Server and tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
+- Setup: Lenovo laptop (Intel Core i5-7200U), home Wi-Fi. The server and the tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
+- Storage during these runs: in-memory (no database), so the numbers do not include database cost.
+- Method: each test was run 3 times and the middle run (by delivery average) is reported.
 - HTTP results (middle of 3 runs):
 
 | Clients | Messages | Delivery avg ms | Delivery p95 ms | Lost | Dup |
 |---|---|---|---|---|---|
-| 5 | 200 | 12.46 | 24.61 | 0 | 0 |
-| 20 | 400 | 45.70 | 260.30 | 0 | 0 |
+| 5 | 200 | 24.91 | 110.98 | 0 | 0 |
+| 20 | 400 | 28.67 | 53.53 | 0 | 0 |
 
-- A typical message is fast (median about 5-6 ms). Average and p95 grow with 20 clients because some messages wait longer when many HTTP requests arrive at once.
+- A typical message is fast (median about 6-7 ms). The averages are similar for 5 and 20 clients, so there is no clear slowdown with more clients in these runs.
+- The slow tail (p95, max) changes a lot between runs of the same test, so we report the middle of 3 runs.
 - WebSocket vs HTTP and with/without database comparisons: to be added when those parts are ready. Full data is in `perf/results.md`.
 
 ## 8. How to run + who did what  (everyone)
