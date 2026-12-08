@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat server stats</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:16px}
+  h1{font-size:20px;margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+  .card{background:#1e293b;border-radius:10px;padding:12px}
+  .card b{display:block;font-size:28px;color:#38bdf8}
+  .card span{font-size:12px;color:#94a3b8}
+  #t{color:#64748b;font-size:13px;font-weight:normal}
+  .bad{color:#fca5a5}
+</style></head><body>
+<h1>Chat server - live stats <span id="t"></span></h1>
+<div class="grid" id="grid"></div>
+<script>
+// Reads GET /stats every second and draws one card per field.
+// New fields added to StatsService.snapshot() appear automatically - no change needed here.
+const label = k => k.replace(/([A-Z])/g, ' $1').toLowerCase();
+async function tick() {
+  const t = document.getElementById('t');
+  try {
+    const s = await (await fetch('/stats')).json();
+    document.getElementById('grid').innerHTML = Object.entries(s)
+      .map(([k, v]) => `<div class="card"><b>${v}</b><span>${label(k)}</span></div>`).join('');
+    t.textContent = new Date().toLocaleTimeString(); t.className = '';
+  } catch (e) { t.textContent = 'server unreachable'; t.className = 'bad'; }
+}
+tick(); setInterval(tick, 1000);
+</script></body></html>
