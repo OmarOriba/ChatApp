@@ -34,13 +34,16 @@ public class LoadTestClient {
     static final String WS_PATH = "/chat";
     static final String SEND_PATH = "/api/messages";
     static final String STREAM_PATH = "/api/stream";          // + ?user=NAME
+    static final String REGISTER_PATH = "/api/users";
+    static final String TEST_PASSWORD = "load-test-password-2026";
+    static final String RUN_ID = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
 
-    /** First message on a WebSocket. Change if Member 1's login message has other fields (e.g. password). */
+    /** First message on a WebSocket; accounts are registered by this test run. */
     static String loginJson(String user) {
-        return "{\"type\":\"login\",\"from\":\"" + user + "\"}";
+        return "{\"type\":\"login\",\"from\":\"" + user + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
     }
-    /** Users are load0, load1, ... If login needs a registered user, register them first (ask Member 3). */
-    static String userName(int i) { return "load" + i; }
+    /** Unique per run so the test can be repeated without colliding with prior accounts. */
+    static String userName(int i) { return "load" + RUN_ID + "_" + i; }
     // ==================================================================================
 
     static final Map<String, Long> sentAt = new ConcurrentHashMap<>();
@@ -68,7 +71,9 @@ public class LoadTestClient {
         // ---- 1) connect everybody ----
         List<Conn> conns = new ArrayList<>();
         for (int i = 0; i < clients; i++) {
-            conns.add(mode.equals("ws") ? connectWs(hc, userName(i)) : connectHttp(hc, userName(i)));
+            String user = userName(i);
+            if (mode.equals("ws")) registerUser(hc, user);
+            conns.add(mode.equals("ws") ? connectWs(hc, user) : connectHttp(hc, user));
         }
         Thread.sleep(300);   // let the server finish processing the logins
         System.out.printf("connected %d %s clients, sending %d messages each (%d total)...%n",
@@ -112,6 +117,18 @@ public class LoadTestClient {
     }
 
     // ------------------------------------------------------------ WebSocket (protocol 1)
+    static void registerUser(HttpClient hc, String user) throws Exception {
+        String body = "{\"username\":\"" + user + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://" + HOST + REGISTER_PATH))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        HttpResponse<String> response = hc.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 201) {
+            throw new IllegalStateException("Test account registration failed: HTTP " + response.statusCode()
+                    + " " + response.body());
+        }
+    }
+
     static Conn connectWs(HttpClient hc, String user) {
         StringBuilder buf = new StringBuilder();     // a text frame may arrive in pieces
         WebSocket.Listener listener = new WebSocket.Listener() {

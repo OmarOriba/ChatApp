@@ -20,6 +20,7 @@ import com.example.chatapp.model.Message;
 import com.example.chatapp.model.MessageSavedEvent;
 import com.example.chatapp.service.GroupService;
 import com.example.chatapp.service.MessageService;
+import com.example.chatapp.service.RegistrationService;
 import com.example.chatapp.service.StatsService;
 
 import tools.jackson.core.JacksonException;
@@ -34,6 +35,7 @@ public class ChatHandler extends TextWebSocketHandler {
     private final JsonMapper mapper;
     private final MessageService messageService;
     private final GroupService groupService;
+    private final RegistrationService registrationService;
     private final StatsService stats;
 
     // username -> all open connections belonging to that user
@@ -43,10 +45,12 @@ public class ChatHandler extends TextWebSocketHandler {
     private final Set<String> countedSessions = ConcurrentHashMap.newKeySet();
 
     public ChatHandler(JsonMapper mapper, MessageService messageService,
-                       GroupService groupService, StatsService stats) {
+                       GroupService groupService, RegistrationService registrationService,
+                       StatsService stats) {
         this.mapper = mapper;
         this.messageService = messageService;
         this.groupService = groupService;
+        this.registrationService = registrationService;
         this.stats = stats;
     }
 
@@ -73,7 +77,7 @@ public class ChatHandler extends TextWebSocketHandler {
         }
 
         switch (message.getType().trim().toLowerCase(Locale.ROOT)) {
-            case "login" -> handleLogin(session, message);
+            case "login" -> handleLogin(session, textMessage.getPayload());
             case "join" -> handleJoin(session, message);
             case "chat" -> handleChat(session, message);
             case "sync" -> handleSync(session, message);
@@ -82,10 +86,21 @@ public class ChatHandler extends TextWebSocketHandler {
         }
     }
 
-    private void handleLogin(WebSocketSession session, Message message) {
-        String username = message.getFrom() == null ? "" : message.getFrom().trim();
-        if (username.isEmpty() || username.length() > 64) {
-            sendError(session, "Login needs a username of 1 to 64 characters");
+    private void handleLogin(WebSocketSession session, String payload) {
+        final LoginCredentials credentials;
+        try {
+            credentials = mapper.readValue(payload, LoginCredentials.class);
+        } catch (JacksonException exception) {
+            sendError(session, "Invalid login request");
+            return;
+        }
+
+        String requestedUsername = credentials.from() == null ? "" : credentials.from().trim();
+        String username = registrationService.authenticate(requestedUsername, credentials.password())
+                .map(account -> account.getUsername())
+                .orElse(null);
+        if (username == null) {
+            sendError(session, "Invalid username or password");
             return;
         }
 
@@ -96,6 +111,8 @@ public class ChatHandler extends TextWebSocketHandler {
         userSessions.computeIfAbsent(username, ignored -> ConcurrentHashMap.newKeySet()).add(session);
         sendControl(session, "ack", null, null, "login ok");
     }
+
+    private record LoginCredentials(String from, String password) { }
 
     private void handleJoin(WebSocketSession session, Message message) {
         String username = loggedInUser(session);

@@ -43,6 +43,9 @@ class ChatappApplicationTests {
 		assertEquals(username, registered.getUsername());
 		assertNotEquals(password, registered.getPasswordHash());
 		assertTrue(passwordEncoder.matches(password, registered.getPasswordHash()));
+        assertTrue(registrations.authenticate(username.toUpperCase(), password).isPresent());
+        assertTrue(registrations.authenticate(username, "wrong-password").isEmpty());
+        assertTrue(registrations.authenticate("unknown_user", password).isEmpty());
 		ResponseStatusException duplicate = assertThrows(ResponseStatusException.class,
 				() -> registrations.register(username.toUpperCase(), password));
 		assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
