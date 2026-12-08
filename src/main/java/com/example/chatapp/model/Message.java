@@ -2,17 +2,41 @@ package com.example.chatapp.model;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-// Fields that are null are left out of the JSON (an ack only needs type, id, seq)
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** Message protocol object and durable chat-message entity. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@Entity
+@Table(name = "chat_messages")
 public class Message {
 
-    private String type;   // login, join, chat, ack, sync, history, ping, pong, error
-    private String id;     // unique id made by the sender (UUID), used to remove duplicates
-    private Long seq;      // increasing number assigned by the server
-    private String from;   // sender username
-    private String to;     // a username, or group:NAME
-    private String text;   // the message text
-    private Long time;     // send time in milliseconds
+    private String type = "chat";
+
+    @Column(nullable = false, unique = true, updatable = false)
+    private String id;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long seq;
+
+    @Column(name = "sender", nullable = false)
+    private String from;
+
+    @Column(name = "recipient", nullable = false)
+    private String to;
+
+    @Column(nullable = false, length = 10000)
+    private String text;
+
+    @Column(nullable = false)
+    private Long time;
+
+    public Message() { }
 
     public String getType() { return type; }
     public void setType(String type) { this.type = type; }
