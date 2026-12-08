@@ -1,6 +1,10 @@
 package com.example.chatapp.controller;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,130 +18,248 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.example.chatapp.model.Message;
 import com.example.chatapp.model.MessageSavedEvent;
+import com.example.chatapp.service.GroupService;
 import com.example.chatapp.service.MessageService;
+import com.example.chatapp.service.StatsService;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
+/** WebSocket endpoint for the JSON real-time chat protocol. */
 @Component
 public class ChatHandler extends TextWebSocketHandler {
 
-    private final JsonMapper mapper;                 // turns JSON text into objects and back
-    private final MessageService messageService;     // saves messages, gives them a seq
+    private static final String USER_ATTRIBUTE = "user";
 
-    // username -> all open connections of that user (one user can have several devices)
+    private final JsonMapper mapper;
+    private final MessageService messageService;
+    private final GroupService groupService;
+    private final StatsService stats;
+
+    // username -> all open connections belonging to that user
     private final Map<String, Set<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
 
-    public ChatHandler(JsonMapper mapper, MessageService messageService) {
+    // Makes connectionClosed() idempotent if both an error and close callback arrive.
+    private final Set<String> countedSessions = ConcurrentHashMap.newKeySet();
+
+    public ChatHandler(JsonMapper mapper, MessageService messageService,
+                       GroupService groupService, StatsService stats) {
         this.mapper = mapper;
         this.messageService = messageService;
+        this.groupService = groupService;
+        this.stats = stats;
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        System.out.println("Client connected: " + session.getId());
+        if (countedSessions.add(session.getId())) {
+            stats.connectionOpened();
+        }
     }
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage textMessage) {
-        Message msg;
+        final Message message;
         try {
-            msg = mapper.readValue(textMessage.getPayload(), Message.class);
-        } catch (JacksonException e) {
+            message = mapper.readValue(textMessage.getPayload(), Message.class);
+        } catch (JacksonException exception) {
             sendError(session, "Bad JSON");
             return;
         }
-        if (msg.getType() == null) {
-            sendError(session, "Missing type");
+
+        if (message == null || message.getType() == null || message.getType().isBlank()) {
+            sendError(session, "Missing message type");
             return;
         }
-        switch (msg.getType()) {
-            case "login" -> handleLogin(session, msg);
-            case "chat" -> handleChat(session, msg);
-            default -> sendError(session, "Unknown type: " + msg.getType());
+
+        switch (message.getType().trim().toLowerCase(Locale.ROOT)) {
+            case "login" -> handleLogin(session, message);
+            case "join" -> handleJoin(session, message);
+            case "chat" -> handleChat(session, message);
+            case "sync" -> handleSync(session, message);
+            case "ping" -> sendControl(session, "pong", null, null, null);
+            default -> sendError(session, "Unknown type: " + message.getType());
         }
     }
 
-    private void handleLogin(WebSocketSession session, Message msg) {
-        String user = msg.getFrom();
-        if (user == null || user.isBlank()) {
-            sendError(session, "Login needs a username");
+    private void handleLogin(WebSocketSession session, Message message) {
+        String username = message.getFrom() == null ? "" : message.getFrom().trim();
+        if (username.isEmpty() || username.length() > 64) {
+            sendError(session, "Login needs a username of 1 to 64 characters");
             return;
         }
-        session.getAttributes().put("user", user);
-        userSessions.computeIfAbsent(user, k -> ConcurrentHashMap.newKeySet()).add(session);
-        System.out.println(user + " logged in. Users online: " + userSessions.size());
 
-        Message ok = new Message();
-        ok.setType("ack");
-        ok.setText("login ok");
-        send(session, ok);
+        Object previous = session.getAttributes().put(USER_ATTRIBUTE, username);
+        if (previous instanceof String oldUsername && !oldUsername.equals(username)) {
+            removeFromUser(oldUsername, session);
+        }
+        userSessions.computeIfAbsent(username, ignored -> ConcurrentHashMap.newKeySet()).add(session);
+        sendControl(session, "ack", null, null, "login ok");
     }
 
-    private void handleChat(WebSocketSession session, Message msg) {
-        Object user = session.getAttributes().get("user");
-        if (user == null) {
+    private void handleJoin(WebSocketSession session, Message message) {
+        String username = loggedInUser(session);
+        if (username == null) {
             sendError(session, "Login first");
             return;
         }
-        if (msg.getId() == null || msg.getTo() == null || msg.getText() == null) {
+
+        String group = GroupService.normalizeGroupName(message.getTo());
+        if (group == null) {
+            sendError(session, "Join needs a group name in the to field");
+            return;
+        }
+
+        groupService.join(group, username);
+        sendControl(session, "ack", null, "group:" + group, "joined");
+    }
+
+    private void handleChat(WebSocketSession session, Message message) {
+        String username = loggedInUser(session);
+        if (username == null) {
+            sendError(session, "Login first");
+            return;
+        }
+        if (message.getId() == null || message.getId().isBlank()
+                || message.getTo() == null || message.getTo().isBlank()
+                || message.getText() == null) {
             sendError(session, "Chat needs id, to and text");
             return;
         }
-        msg.setFrom((String) user);          // never trust the sender name sent by the client
-        if (msg.getTime() == null) {
-            msg.setTime(System.currentTimeMillis());
+
+        String recipient = message.getTo().trim();
+        if (recipient.startsWith("group:")) {
+            String group = GroupService.normalizeGroupName(recipient);
+            if (group == null || !groupService.isMember(group, username)) {
+                sendError(session, "Join the group before sending messages to it");
+                return;
+            }
+            message.setTo("group:" + group);
+        } else {
+            message.setTo(recipient);
         }
 
-        // New message: gets a seq and the service announces a MessageSavedEvent.
-        // Duplicate id: the service returns the OLD message and announces nothing.
-        Message saved = messageService.save(msg);
+        // The logged-in socket identity is authoritative; do not trust the client's from field.
+        message.setFrom(username);
+        if (message.getTime() == null) {
+            message.setTime(System.currentTimeMillis());
+        }
+
+        // MessageService assigns seq, stores only new ids, and publishes an event only for new messages.
+        Message saved = messageService.save(message);
+        // This counts accepted WebSocket chat requests, including idempotent retries.
+        stats.messageHandled();
         sendAck(session, saved.getId(), saved.getSeq());
     }
 
-    // Runs whenever the service announces a NEW saved message (from any protocol)
-    @EventListener
-    public void onSaved(MessageSavedEvent event) {
-        Message msg = event.message();
-        sendToUser(msg.getTo(), msg);
-    }
-
-    private void sendToUser(String user, Message msg) {
-        Set<WebSocketSession> sessions = userSessions.get(user);
-        if (sessions == null) {
-            return;   // offline: the message is stored and will be sent when they sync
+    private void handleSync(WebSocketSession session, Message request) {
+        String username = loggedInUser(session);
+        if (username == null) {
+            sendError(session, "Login before requesting sync");
+            return;
         }
-        for (WebSocketSession s : sessions) {
-            if (s.isOpen()) {
-                send(s, msg);
+
+        long after = request.getSeq() == null ? 0L : Math.max(0L, request.getSeq());
+        Map<String, Message> uniqueMissed = new LinkedHashMap<>();
+
+        // Direct messages and messages sent by this user's other devices.
+        for (Message message : messageService.findAfter(username, after)) {
+            uniqueMissed.put(message.getId(), message);
+        }
+
+        // The current MessageService API can also query messages addressed to each joined group.
+        for (String group : groupService.groupsFor(username)) {
+            for (Message message : messageService.findAfter("group:" + group, after)) {
+                uniqueMissed.put(message.getId(), message);
             }
         }
+
+        List<Message> missed = new ArrayList<>(uniqueMissed.values());
+        missed.sort(Comparator.comparing(Message::getSeq));
+        long lastSequence = after;
+        for (Message message : missed) {
+            send(session, message);
+            if (message.getSeq() != null) {
+                lastSequence = Math.max(lastSequence, message.getSeq());
+            }
+        }
+        sendControl(session, "history", null, null, null, lastSequence);
     }
 
-    private void sendAck(WebSocketSession session, String id, long seq) {
-        Message ack = new Message();
-        ack.setType("ack");
-        ack.setId(id);
-        ack.setSeq(seq);
-        send(session, ack);
+    /** Called for a newly saved message from either WebSocket or HTTP/SSE. */
+    @EventListener
+    public void onSaved(MessageSavedEvent event) {
+        Message message = event.message();
+        Set<WebSocketSession> recipients = ConcurrentHashMap.newKeySet();
+        String address = message.getTo();
+
+        if (address != null && address.startsWith("group:")) {
+            for (String member : groupService.membersOf(address)) {
+                addUserSessions(recipients, member);
+            }
+        } else if (address != null) {
+            addUserSessions(recipients, address);
+        }
+
+        // Deliver to the sender's other devices as well; the sending socket can deduplicate by id.
+        if (message.getFrom() != null) {
+            addUserSessions(recipients, message.getFrom());
+        }
+        for (WebSocketSession recipient : recipients) {
+            send(recipient, message);
+        }
+    }
+
+    private void addUserSessions(Set<WebSocketSession> recipients, String username) {
+        Set<WebSocketSession> sessions = userSessions.get(username);
+        if (sessions != null) {
+            recipients.addAll(sessions);
+        }
+    }
+
+    private String loggedInUser(WebSocketSession session) {
+        Object username = session.getAttributes().get(USER_ATTRIBUTE);
+        return username instanceof String value ? value : null;
+    }
+
+    private void sendAck(WebSocketSession session, String id, Long sequence) {
+        sendControl(session, "ack", id, null, null, sequence);
     }
 
     private void sendError(WebSocketSession session, String text) {
-        Message err = new Message();
-        err.setType("error");
-        err.setText(text);
-        send(session, err);
+        sendControl(session, "error", null, null, text);
     }
 
-    // The ONE place that sends. It never throws, so one broken client cannot hurt the others.
-    private void send(WebSocketSession session, Message msg) {
+    private void sendControl(WebSocketSession session, String type, String id, String to, String text) {
+        sendControl(session, type, id, to, text, null);
+    }
+
+    private void sendControl(WebSocketSession session, String type, String id,
+                             String to, String text, Long sequence) {
+        Message response = new Message();
+        response.setType(type);
+        response.setId(id);
+        response.setTo(to);
+        response.setText(text);
+        response.setSeq(sequence);
+        send(session, response);
+    }
+
+    /** The only socket-send path; isolates a broken connection from every other client. */
+    private void send(WebSocketSession session, Message message) {
+        if (session == null || !session.isOpen()) {
+            return;
+        }
         try {
-            String json = mapper.writeValueAsString(msg);
-            synchronized (session) {                    // one send at a time per connection
-                session.sendMessage(new TextMessage(json));
+            String json = mapper.writeValueAsString(message);
+            synchronized (session) {
+                if (session.isOpen()) {
+                    session.sendMessage(new TextMessage(json));
+                }
             }
-        } catch (IOException | JacksonException e) {
-            System.out.println("Send failed: " + e.getMessage());
+        } catch (Exception exception) {
+            removeSession(session);
+            closeQuietly(session);
         }
     }
 
@@ -149,16 +271,33 @@ public class ChatHandler extends TextWebSocketHandler {
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         removeSession(session);
+        closeQuietly(session);
     }
 
     private void removeSession(WebSocketSession session) {
-        Object user = session.getAttributes().get("user");
-        if (user != null) {
-            userSessions.computeIfPresent((String) user, (k, set) -> {
-                set.remove(session);
-                return set.isEmpty() ? null : set;   // returning null removes the user entry
-            });
+        Object username = session.getAttributes().get(USER_ATTRIBUTE);
+        if (username instanceof String value) {
+            removeFromUser(value, session);
         }
-        System.out.println("Client left: " + session.getId());
+        if (countedSessions.remove(session.getId())) {
+            stats.connectionClosed();
+        }
+    }
+
+    private void removeFromUser(String username, WebSocketSession session) {
+        userSessions.computeIfPresent(username, (ignored, sessions) -> {
+            sessions.remove(session);
+            return sessions.isEmpty() ? null : sessions;
+        });
+    }
+
+    private void closeQuietly(WebSocketSession session) {
+        try {
+            if (session.isOpen()) {
+                session.close();
+            }
+        } catch (Exception ignored) {
+            // A failed close is harmless; the session has already been removed from routing.
+        }
     }
 }
