@@ -17,7 +17,10 @@ import java.util.stream.Stream;
  *
  *     java perf/LoadTestClient.java ws   5  40            (WebSocket, 5 clients, 40 messages each)
  *     java perf/LoadTestClient.java http 5  40
- *     java perf/LoadTestClient.java ws  50  20  localhost:8080  50      (host:port, delay ms between sends)
+ *     java perf/LoadTestClient.java ws  50  10  localhost:8080  50      (host:port, delay ms between sends)
+ *
+ * BEFORE THE TEST the tool registers the fake users load0, load1, ... (POST /api/users) and, in ws mode,
+ * logs each one in with a password. If a login is rejected the tool stops and prints the server's reason.
  *
  * WHAT IT MEASURES (all clients run in THIS program, so they share ONE clock -> no clock-sync problem):
  *   ack  latency  = send  -> ack back to the sender   (WebSocket: ack frame;  HTTP: the POST response)
@@ -25,7 +28,7 @@ import java.util.stream.Stream;
  *   lost          = messages that never arrived within 10 s after the last send
  *   dup           = messages that arrived twice
  *
- * IF YOUR TEAM'S PROTOCOL DIFFERS from docs/PROTOCOL.md, change ONLY the CONFIG block below.
+ * IF YOUR TEAM'S PROTOCOL CHANGES, change ONLY the CONFIG block below.
  */
 public class LoadTestClient {
 
@@ -34,16 +37,16 @@ public class LoadTestClient {
     static final String WS_PATH = "/chat";
     static final String SEND_PATH = "/api/messages";
     static final String STREAM_PATH = "/api/stream";          // + ?user=NAME
-    static final String REGISTER_PATH = "/api/users";
-    static final String TEST_PASSWORD = "load-test-password-2026";
-    static final String RUN_ID = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+    static final String REGISTER_PATH = "/api/users";         // POST {"username":..,"password":..}
+    /** Password of the fake users. Override without editing: set the environment variable LOAD_PASSWORD. */
+    static final String PASSWORD = System.getenv().getOrDefault("LOAD_PASSWORD", "LoadTest123!");
 
-    /** First message on a WebSocket; accounts are registered by this test run. */
+    /** First message on a WebSocket (ChatHandler reads "from" as the username and "password"). */
     static String loginJson(String user) {
-        return "{\"type\":\"login\",\"from\":\"" + user + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
+        return "{\"type\":\"login\",\"from\":\"" + user + "\",\"password\":\"" + PASSWORD + "\"}";
     }
-    /** Unique per run so the test can be repeated without colliding with prior accounts. */
-    static String userName(int i) { return "load" + RUN_ID + "_" + i; }
+    /** Users are load0, load1, ... */
+    static String userName(int i) { return "load" + i; }
     // ==================================================================================
 
     static final Map<String, Long> sentAt = new ConcurrentHashMap<>();
@@ -68,14 +71,20 @@ public class LoadTestClient {
         HttpClient hc = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5)).build();
 
-        // ---- 1) connect everybody ----
+        // ---- 0) make sure the fake users exist ----
+        registerUsers(hc, clients);
+
+        // ---- 1) connect everybody (ws mode: log in and wait for "login ok") ----
         List<Conn> conns = new ArrayList<>();
-        for (int i = 0; i < clients; i++) {
-            String user = userName(i);
-            if (mode.equals("ws")) registerUser(hc, user);
-            conns.add(mode.equals("ws") ? connectWs(hc, user) : connectHttp(hc, user));
+        try {
+            for (int i = 0; i < clients; i++) {
+                conns.add(mode.equals("ws") ? connectWs(hc, userName(i)) : connectHttp(hc, userName(i)));
+            }
+        } catch (Exception e) {
+            System.err.println("\nSTOPPED: " + e.getMessage());
+            System.exit(1);
         }
-        Thread.sleep(300);   // let the server finish processing the logins
+        Thread.sleep(300);   // let the server finish processing
         System.out.printf("connected %d %s clients, sending %d messages each (%d total)...%n",
                 clients, mode, msgs, clients * msgs);
 
@@ -116,26 +125,43 @@ public class LoadTestClient {
         System.exit(0);
     }
 
-    // ------------------------------------------------------------ WebSocket (protocol 1)
-    static void registerUser(HttpClient hc, String user) throws Exception {
-        String body = "{\"username\":\"" + user + "\",\"password\":\"" + TEST_PASSWORD + "\"}";
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://" + HOST + REGISTER_PATH))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-        HttpResponse<String> response = hc.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 201) {
-            throw new IllegalStateException("Test account registration failed: HTTP " + response.statusCode()
-                    + " " + response.body());
+    // ------------------------------------------------------------ registration
+    /** Register load0..load(n-1). Users that already exist are fine (a second run finds them registered). */
+    static void registerUsers(HttpClient hc, int n) throws Exception {
+        int created = 0, notCreated = 0;
+        String firstOther = null;
+        for (int i = 0; i < n; i++) {
+            HttpRequest req = HttpRequest.newBuilder(URI.create("http://" + HOST + REGISTER_PATH))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"username\":\"" + userName(i) + "\",\"password\":\"" + PASSWORD + "\"}")).build();
+            HttpResponse<String> r;
+            try {
+                r = hc.send(req, HttpResponse.BodyHandlers.ofString());
+            } catch (Exception e) {
+                System.err.println("STOPPED: cannot reach http://" + HOST + " - is the server running? (" + e.getMessage() + ")");
+                System.exit(1);
+                return;
+            }
+            if (r.statusCode() / 100 == 2) created++;
+            else { notCreated++; if (firstOther == null) firstOther = r.statusCode() + " " + r.body(); }
         }
+        System.out.printf("users: %d newly registered, %d not newly registered%s%n", created, notCreated,
+                firstOther == null ? "" : " (first server answer: " + firstOther + ")");
     }
 
-    static Conn connectWs(HttpClient hc, String user) {
+    // ------------------------------------------------------------ WebSocket (protocol 1)
+    static Conn connectWs(HttpClient hc, String user) throws Exception {
         StringBuilder buf = new StringBuilder();     // a text frame may arrive in pieces
+        CompletableFuture<String> login = new CompletableFuture<>();
         WebSocket.Listener listener = new WebSocket.Listener() {
             @Override public void onOpen(WebSocket w) { w.request(1); }
             @Override public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
                 buf.append(data);
-                if (last) { String s = buf.toString(); buf.setLength(0); handleIncoming(s, user); }
+                if (last) {
+                    String s = buf.toString(); buf.setLength(0);
+                    if (!(!login.isDone() && handleLogin(s, login))) handleIncoming(s, user);
+                }
                 w.request(1);                         // ask for the next frame
                 return null;
             }
@@ -146,6 +172,18 @@ public class LoadTestClient {
         WebSocket ws = hc.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
                 .buildAsync(URI.create("ws://" + HOST + WS_PATH), listener).join();
         ws.sendText(loginJson(user), true).join();
+        String result;
+        try {
+            result = login.get(5, TimeUnit.SECONDS);
+        } catch (TimeoutException e) {
+            ws.abort();
+            throw new IllegalStateException("login for " + user + " got no answer within 5 s");
+        }
+        if (!result.equals("OK")) {
+            ws.abort();
+            throw new IllegalStateException("login failed for " + user + ": " + result
+                    + "\n  -> if the password is the problem, set it with:  $env:LOAD_PASSWORD='...'");
+        }
         return new Conn() {
             public void send(String to, String id, String text) {
                 sentAt.put(id, System.nanoTime());
@@ -153,6 +191,14 @@ public class LoadTestClient {
             }
             public void close() { ws.sendClose(WebSocket.NORMAL_CLOSURE, "done"); }
         };
+    }
+
+    /** Is this frame the answer to our login? ("ack" with text "login ok", or an "error"). */
+    static boolean handleLogin(String json, CompletableFuture<String> login) {
+        String type = field(json, "type"), text = field(json, "text");
+        if ("error".equals(type)) { login.complete("server said: " + text); return true; }
+        if ("ack".equals(type) && "login ok".equals(text)) { login.complete("OK"); return true; }
+        return false;
     }
 
     // ------------------------------------------------------------ HTTP + SSE (protocol 2)
@@ -185,9 +231,14 @@ public class LoadTestClient {
                 + "\",\"text\":\"" + text + "\",\"time\":" + System.currentTimeMillis() + "}";
     }
 
-    /** A JSON message arrived for client "me": count an ack or a delivery. */
+    /** A JSON message arrived for client "me": count an ack or a delivery (or report a server error). */
     static void handleIncoming(String json, String me) {
-        String type = field(json, "type"), id = field(json, "id");
+        String type = field(json, "type");
+        if ("error".equals(type)) {                   // e.g. "Login first", "Chat needs id, to and text"
+            if (errors.incrementAndGet() <= 3) System.err.println("server error: " + field(json, "text"));
+            return;
+        }
+        String id = field(json, "id");
         if (type == null || id == null) return;
         Long t0 = sentAt.get(id);
         if (t0 == null) return;

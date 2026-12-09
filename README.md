@@ -1,8 +1,6 @@
 # GUC Chat - CSEN 503 Project (Winter 2026)
 Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 
-> Each member writes THEIR OWN section (bullets, not paragraphs). Whole file must print to <= 3 pages, 11-12 pt.
-
 ## 1. Architecture overview  (Member 2: add diagram)
 - ...
 
@@ -49,20 +47,24 @@ Team: Omar, Abdelhamid, ____, ____  |  TA: ____  |  Repo: ____
 - Messages per second is calculated over a sliding 10-second window of message timestamps.
 
 ## 7. Performance  (Member 4, with everyone)
-- Tool: `perf/LoadTestClient.java` opens N fake clients that send messages in a ring and measures ack latency, delivery latency, lost messages and duplicates. All clients run in one program, so they share one clock.
-- Setup: Lenovo laptop (Intel Core i5-7200U), home Wi-Fi. The server and the tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
-- Storage during these runs: in-memory (no database), so the numbers do not include database cost.
-- Method: each test was run 3 times and the middle run (by delivery average) is reported.
-- HTTP results (middle of 3 runs):
+- Tool: `perf/LoadTestClient.java` registers fake users, opens N clients that send messages in a ring over WebSocket or HTTP, and measures delivery latency (send until the receiver gets it), ack latency, lost messages and duplicates. All clients run in one program, so they share one clock.
+- Setup: Lenovo laptop (Intel Core i5-7200U). The real application (database = H2 file on disk) and the tool ran on the same laptop (localhost), so the numbers do not include Wi-Fi delay.
+- Method: each test was run 3 times and the middle run (by delivery average) is reported. All 24 runs had 0 lost messages, 0 duplicates and 0 errors.
 
-| Clients | Messages | Delivery avg ms | Delivery p95 ms | Lost | Dup |
+| Protocol | Clients | Messages | Delivery avg ms | Median ms | p95 ms |
 |---|---|---|---|---|---|
-| 5 | 200 | 24.91 | 110.98 | 0 | 0 |
-| 20 | 400 | 28.67 | 53.53 | 0 | 0 |
+| WebSocket | 2 | 80 | 4.50 | 3.44 | 9.23 |
+| WebSocket | 5 | 200 | 5.74 | 4.42 | 12.73 |
+| WebSocket | 20 | 400 | 6.62 | 4.43 | 18.40 |
+| WebSocket | 50 | 500 | 202.75 | 162.89 | 608.54 |
+| HTTP | 5 | 200 | 45.47 | 6.31 | 202.32 |
+| HTTP | 20 | 400 | 17.91 | 8.12 | 72.00 |
 
-- A typical message is fast (median about 6-7 ms). The averages are similar for 5 and 20 clients, so there is no clear slowdown with more clients in these runs.
-- The slow tail (p95, max) changes a lot between runs of the same test, so we report the middle of 3 runs.
-- The reported performance runs used the earlier in-memory implementation; database-backed comparisons have not been measured yet. Full data is in `perf/results.md`.
+- Latency: with 5 WebSocket clients a message arrives in about 5.7 ms on average (median 4.4 ms).
+- WebSocket vs HTTP (5 clients): WebSocket was faster in every run (4.84-6.30 ms vs 9.64-85.49 ms average) and more consistent; HTTP had a much slower tail (p95 202 ms vs 13 ms).
+- Scalability: with WebSocket, delivery stays under about 7 ms up to 20 clients and rises to about 160-410 ms at 50 clients (middle run 202.75 ms), with no loss. The tool and the server share one laptop, so part of this may come from the laptop (not measured).
+- Database (H2 file on disk vs H2 in memory, 5 clients): no clear difference. WebSocket disk 4.84-6.30 ms vs memory 4.72-7.08 ms; HTTP disk 9.64-85.49 ms vs memory 9.23-18.10 ms. This compares only the two H2 modes, not the whole database cost.
+- The same test varies between runs (HTTP, 5 clients: 9.64-85.49 ms), so the middle of 3 runs is reported. Full data: `perf/results.md`.
 
 ## 8. How to run + who did what  (everyone)
 - JDK 21, `./mvnw spring-boot:run`, open http://<ip>:8080
