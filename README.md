@@ -71,6 +71,11 @@ Open `/stats.html` for a live dashboard. It displays active WebSocket and SSE co
 
 `perf/LoadTestClient.java` runs clients in a ring over either WebSocket or HTTP. `perf/results.md` records the setup, repeated runs, latency percentiles, loss/duplicate counts, and protocol comparison. The measured tests ran on localhost on an Intel Core i5-7200U laptop with H2 file storage; they do not measure Wi-Fi delay. Across the recorded 24 runs, the report records zero lost messages, duplicates, or errors.
 
+## React frontend
+
+The React/Vite frontend source is in [`react/`](react/). The React component mounts the WhatUp chat UI, and its existing chat client remains bundled with the React build to preserve the working WebSocket, account, group, and receipt behavior. To edit the frontend, edit `react/src/App.jsx`, `react/src/chat-shell.html`, and `react/src/styles.css`; chat interactions are in `react/src/legacy-client.js`.
+
+For the React development server and build commands, see [`react/README.md`](react/README.md). The production build writes the React page and bundles into Spring Boot’s static resources, so the usual application URL continues to work.
 ## Build, test, and run (Windows PowerShell)
 
 Requirements: JDK 21. From the repository folder:

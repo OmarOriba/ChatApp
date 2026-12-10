@@ -37,3 +37,7 @@ target/
 data/
 *.log
 .idea/
+
+# React frontend dependencies
+react/node_modules/
+react/dist/

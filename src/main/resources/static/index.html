@@ -1,87 +1,15 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#eef9fa">
-  <title>WhatUp! — Messages that move with you</title>
-  <link rel="icon" type="image/jpeg" href="/assets/whatup-logo.jpeg">
-  <link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-  <main class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand-row">
-        <img class="brand-logo" src="/assets/whatup-logo.jpeg" alt="WhatUp! logo">
-        <div><div class="brand-name">WhatUp<span>!</span></div><div class="brand-caption">Good conversations start here</div></div>
-        <button class="icon-button mobile-back" id="backToChat" aria-label="Back to chat">←</button>
-      </div>
-
-      <div class="profile-card">
-        <div class="avatar avatar-self" id="selfAvatar">?</div>
-        <div class="profile-copy"><strong id="selfName">Welcome</strong><span><i class="status-dot"></i> <span id="connectionLabel">Sign in to connect</span></span></div>
-        <button class="profile-action" id="logoutButton" title="Sign in" aria-label="Sign in">Sign in</button>
-      </div>
-
-      <div class="list-heading"><div><span class="eyebrow">YOUR SPACE</span><h2>Conversations</h2></div><button class="add-button" id="addContactButton" title="Start a direct chat" aria-label="Start a direct chat">+</button></div>
-      <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Find a conversation" autocomplete="off"></label>
-      <div class="conversation-list" id="conversationList" aria-label="Conversations"></div>
-      <div class="sidebar-bottom"><span class="tiny-logo">W!</span><span>Made for the everyday hello.</span><button id="newGroupButton" class="text-button">＋ New group</button></div>
-    </aside>
-
-    <section class="chat-panel" id="chatPanel" aria-label="Chat">
-      <div class="empty-state" id="emptyState">
-        <div class="empty-art"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><img src="/assets/whatup-logo.jpeg" alt=""></div>
-        <span class="eyebrow">YOUR PEOPLE, ONE PLACE</span><h1>A little hello<br>goes a long way.</h1>
-        <p>Pick a conversation or start a new one. Your messages sync when you reconnect.</p>
-        <button class="primary-button" id="emptyStartButton">Start a conversation <span>→</span></button>
-      </div>
-      <div class="active-chat hidden" id="activeChat">
-        <header class="chat-header">
-          <button class="icon-button mobile-back" id="chatBackButton" aria-label="Back to conversations">←</button>
-          <div class="avatar" id="chatAvatar">?</div>
-          <div class="chat-heading"><h1 id="chatTitle">Conversation</h1><div class="chat-subtitle" id="chatSubtitle">Messages stay in sync</div></div>
-          <div class="header-actions"><span class="secure-label"><span>✦</span> Connected</span><button class="icon-button" id="chatInfoButton" title="Conversation actions" aria-label="Conversation actions" aria-expanded="false">•••</button><div class="group-menu hidden" id="groupMenu"><button type="button" id="invitePeopleButton">＋ Add people</button><button type="button" class="danger-action" id="leaveGroupButton">↗ Leave group</button></div></div>
-        </header>
-        <div class="date-divider"><span>YOUR CONVERSATION</span></div>
-        <div class="message-list" id="messageList" aria-live="polite" aria-label="Messages"></div>
-        <form class="composer" id="messageForm">
-          <button class="icon-button attach-button" type="button" id="emojiButton" title="Add a friendly wave" aria-label="Add a friendly wave">☺</button>
-          <input id="messageInput" type="text" maxlength="10000" placeholder="Write a message…" autocomplete="off" aria-label="Message text">
-          <span class="composer-hint">Enter to send</span>
-          <button class="send-button" type="submit" aria-label="Send message"><span>Send</span><b>↑</b></button>
-        </form>
-      </div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast" role="status"></div>
-
-  <dialog class="auth-dialog" id="authDialog" aria-labelledby="authTitle">
-    <form class="auth-card" id="authForm">
-      <button type="button" class="dialog-close icon-button" id="authClose" aria-label="Close">×</button>
-      <img class="auth-logo" src="/assets/whatup-logo.jpeg" alt="">
-      <span class="eyebrow">WELCOME TO YOUR PEOPLE</span><h1 id="authTitle">Let’s get you connected.</h1>
-      <p class="auth-description" id="authDescription">Sign in to pick up right where your conversations left off.</p>
-      <div class="auth-tabs" role="tablist"><button class="auth-tab selected" type="button" data-mode="login" role="tab" aria-selected="true">Sign in</button><button class="auth-tab" type="button" data-mode="register" role="tab" aria-selected="false">Create account</button></div>
-      <label class="field-label" for="usernameInput">Username</label><input class="auth-input" id="usernameInput" name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" autocomplete="username" placeholder="your_name">
-      <label class="field-label" for="passwordInput">Password</label><input class="auth-input" id="passwordInput" name="password" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="At least 8 characters">
-      <p class="auth-error" id="authError" aria-live="polite"></p>
-      <button class="primary-button auth-submit" id="authSubmit" type="submit">Sign in <span>→</span></button>
-      <p class="terms-note">By continuing, you agree to keep the conversation kind.</p>
-    </form>
-  </dialog>
-
-  <dialog class="small-dialog" id="contactDialog" aria-labelledby="contactTitle">
-    <form id="contactForm" class="small-dialog-card"><button type="button" class="dialog-close icon-button" data-close="contactDialog" aria-label="Close">×</button><span class="eyebrow">SAY HELLO</span><h2 id="contactTitle">Who do you want to message?</h2><p>Enter their WhatUp! username to start a direct chat.</p><label class="field-label" for="contactInput">Username</label><input class="auth-input" id="contactInput" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_]+" placeholder="friend_name"><button class="primary-button auth-submit" type="submit">Open chat <span>→</span></button></form>
-  </dialog>
-  <dialog class="small-dialog" id="groupDialog" aria-labelledby="groupTitle">
-    <form id="groupForm" class="small-dialog-card"><button type="button" class="dialog-close icon-button" data-close="groupDialog" aria-label="Close">×</button><span class="eyebrow">MAKE IT A GROUP</span><h2 id="groupTitle">Bring everyone together.</h2><p>Choose a name. Friends can join by entering the same group name.</p><label class="field-label" for="groupInput">Group name</label><input class="auth-input" id="groupInput" required maxlength="48" placeholder="weekend-plans"><button class="primary-button auth-submit" type="submit">Create group <span>→</span></button></form>
-  </dialog>
-  <dialog class="small-dialog" id="inviteDialog" aria-labelledby="inviteTitle">
-    <form id="inviteForm" class="small-dialog-card"><button type="button" class="dialog-close icon-button" data-close="inviteDialog" aria-label="Close">×</button><span class="eyebrow">GROW YOUR GROUP</span><h2 id="inviteTitle">Add people to the conversation.</h2><p>Enter one or more existing WhatUp! usernames, separated by commas.</p><label class="field-label" for="inviteInput">Usernames</label><input class="auth-input" id="inviteInput" required placeholder="alex, sam_2"><button class="primary-button auth-submit" type="submit">Send invites <span>→</span></button></form>
-  </dialog>
-
-  <script src="/app.js" defer></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eef9fa" />
+    <link rel="icon" type="image/jpeg" href="/assets/whatup-logo.jpeg" />
+    <title>WhatUp! — Messages that move with you</title>
+    <script type="module" crossorigin src="/assets/index-DGb5XV6Y.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CvQRgLrj.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>
