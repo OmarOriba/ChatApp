@@ -13,6 +13,12 @@
         <button class="profile-action" id="logoutButton" title="Sign in" aria-label="Sign in">Sign in</button>
       </div>
 
+      <div class="transport-card" role="group" aria-label="Application protocol">
+        <span class="eyebrow">PROTOCOL</span>
+        <div class="transport-toggle"><button type="button" data-transport="ws" aria-pressed="true">WebSocket</button><button type="button" data-transport="http" aria-pressed="false">HTTP + SSE</button></div>
+        <span class="latency-label" id="latencyLabel" title="Round-trip time from Send to the server's ack">RTT –</span>
+      </div>
+
       <div class="list-heading"><div><span class="eyebrow">YOUR SPACE</span><h2>Conversations</h2></div><button class="add-button" id="addContactButton" title="Start a direct chat" aria-label="Start a direct chat">+</button></div>
       <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Find a conversation" autocomplete="off"></label>
       <div class="conversation-list" id="conversationList" aria-label="Conversations"></div>

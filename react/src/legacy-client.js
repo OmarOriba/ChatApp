@@ -14,6 +14,18 @@
   const CONTACTS_KEY = 'whatup.contacts.v1';
   const GROUPS_KEY = 'whatup.groups.v1';
   const SEQUENCE_PREFIX = 'whatup.lastSeq.';
+  // Member 2: reliability + protocol switch.
+  const TRANSPORT_KEY = 'whatup.transport';   // 'ws' (protocol 1) or 'http' (protocol 2: REST + SSE)
+  const OUTBOX_PREFIX = 'whatup.outbox.';     // unacknowledged messages survive a page refresh
+  const ACK_TIMEOUT_MS = 4000;                // no ack within this time -> resend the SAME id
+  const MAX_ATTEMPTS = 6;                     // then mark the message as failed (tap to retry)
+  const TRANSPORT_LABEL = { ws: 'WebSocket', http: 'HTTP + SSE' };
+
+  let transport = localStorage.getItem(TRANSPORT_KEY) === 'http' ? 'http' : 'ws';
+  let eventSource = null;
+  let sseRetryTimer = null;
+  const outbox = new Map();                   // id -> { payload, attempts, timer, lastSentAt, failed }
+  const latency = { ws: [], http: [] };       // round-trip times (send -> ack) in ms, per protocol
 
   let username = '';
   let password = '';
@@ -52,7 +64,184 @@
     const date = new Date(Number(timestamp) || Date.now());
     return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   }
+  function lastSeq() { return Number(localStorage.getItem(SEQUENCE_PREFIX + username) || 0); }
+  /** True when the current protocol can carry a chat message right now. */
+  function isConnected() {
+    if (!authenticated) return false;
+    if (transport === 'ws') return Boolean(socket && socket.readyState === WebSocket.OPEN);
+    return Boolean(eventSource && eventSource.readyState === EventSource.OPEN);
+  }
+
+  // ---------------------------------------------------------------- outbox: no loss, no duplicates
+  // Every chat message gets a UUID once, when the user presses Send. It stays in the outbox until
+  // the server acknowledges that id. A missing ack means "resend the same id"; the server stores an
+  // id only once, so a resend can never create a duplicate.
+  function saveOutbox() {
+    if (!username) return;
+    const entries = [...outbox.values()].map(entry => entry.payload);
+    if (entries.length) localStorage.setItem(OUTBOX_PREFIX + username, JSON.stringify(entries));
+    else localStorage.removeItem(OUTBOX_PREFIX + username);
+  }
+  function restoreOutbox() {
+    for (const payload of readList(OUTBOX_PREFIX + username)) {
+      if (!payload || !payload.id || outbox.has(payload.id)) continue;
+      outbox.set(payload.id, { payload, attempts: 0, timer: null, lastSentAt: 0, failed: false });
+      receiveMessage({ ...payload, from: username, localState: 'pending' });
+    }
+  }
+  function transmit(id) {
+    const entry = outbox.get(id);
+    if (!entry || entry.failed) return;
+    clearTimeout(entry.timer);
+    if (!isConnected()) return;               // flushOutbox() sends it again after reconnecting
+    if (entry.attempts >= MAX_ATTEMPTS) { markFailed(id); return; }
+    entry.attempts += 1;
+    entry.lastSentAt = performance.now();
+    entry.timer = setTimeout(() => transmit(id), ACK_TIMEOUT_MS);
+    if (transport === 'ws') socket.send(JSON.stringify(entry.payload));
+    else postOverHttp(entry);
+  }
+  function flushOutbox() {
+    for (const [id, entry] of outbox) {
+      if (entry.failed) continue;
+      entry.attempts = 0;
+      transmit(id);
+    }
+  }
+  function markFailed(id) {
+    const entry = outbox.get(id);
+    if (entry) { entry.failed = true; clearTimeout(entry.timer); }
+    const message = messageById.get(id);
+    if (message) message.localState = 'failed';
+    renderMessages(); renderConversations();
+    toast('A message could not be delivered. Tap it to try again.');
+  }
+  function retryMessage(id) {
+    const entry = outbox.get(id);
+    if (!entry) return;
+    entry.failed = false; entry.attempts = 0;
+    const message = messageById.get(id);
+    if (message) message.localState = 'pending';
+    renderMessages();
+    transmit(id);
+  }
+  /** Ack from either protocol: {id, seq}. Clears the outbox entry and records the round-trip time. */
+  function handleAck(id, seq) {
+    const entry = outbox.get(id);
+    if (entry) {
+      clearTimeout(entry.timer);
+      if (entry.lastSentAt) recordLatency(performance.now() - entry.lastSentAt);
+      outbox.delete(id);
+      saveOutbox();
+    }
+    const message = messageById.get(id);
+    if (message) {
+      message.localState = null;
+      if (seq != null && message.seq == null) message.seq = seq;
+      sortConversation(conversationFor(message));
+      if (activeConversation === conversationFor(message)) renderMessages();
+    }
+    setMessageReceipt(id, 'sent');
+    saveSequence(seq);
+  }
+
+  // ---------------------------------------------------------------- protocol 2: HTTP REST + SSE
+  async function postOverHttp(entry) {
+    const controller = new AbortController();
+    const abort = setTimeout(() => controller.abort(), ACK_TIMEOUT_MS - 250);
+    try {
+      const response = await fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...entry.payload, from: username }),
+        signal: controller.signal,
+      });
+      if (response.status === 400) { markFailed(entry.payload.id); return; }
+      if (!response.ok) return;               // the ack timer resends it
+      const ack = await response.json();      // the HTTP response IS the ack: {type, id, seq}
+      handleAck(ack.id, ack.seq);
+    } catch { /* timeout or network error: the ack timer resends the same id */ }
+    finally { clearTimeout(abort); }
+  }
+  function stopSse() {
+    clearTimeout(sseRetryTimer);
+    if (eventSource) { const source = eventSource; eventSource = null; source.close(); }
+  }
+  function startSse() {
+    stopSse();
+    // ?after= replays what we missed on the first connect; on automatic reconnects the browser
+    // sends Last-Event-ID (the last seq it saw) and the server replays from there.
+    const source = new EventSource(`/api/stream?user=${encodeURIComponent(username)}&after=${lastSeq()}`);
+    eventSource = source;
+    source.addEventListener('open', () => {
+      if (eventSource !== source) return;
+      setConnection('online', `Connected · ${TRANSPORT_LABEL.http}`);
+      flushOutbox();
+    });
+    source.addEventListener('chat', event => {
+      if (eventSource !== source) return;
+      try { receiveMessage(JSON.parse(event.data)); }
+      catch { toast('Received a message the app could not read.'); }
+    });
+    source.addEventListener('error', () => {
+      if (eventSource !== source) return;
+      setConnection('offline', 'Reconnecting…');
+      // EventSource retries by itself while CONNECTING; if it gave up, start a fresh stream.
+      if (source.readyState === EventSource.CLOSED) sseRetryTimer = setTimeout(startSse, 1500);
+    });
+  }
+
+  // ---------------------------------------------------------------- protocol switch + latency
+  function recordLatency(ms) {
+    const samples = latency[transport];
+    samples.push(ms);
+    if (samples.length > 500) samples.shift();
+    renderLatency(ms);
+  }
+  function summarize(samples) {
+    if (!samples.length) return null;
+    const sorted = [...samples].sort((a, b) => a - b);
+    const avg = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+    const p95 = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)];
+    return { n: samples.length, avg: Math.round(avg), min: Math.round(sorted[0]), p95: Math.round(p95), max: Math.round(sorted.at(-1)) };
+  }
+  function renderLatency(last) {
+    const label = $('#latencyLabel');
+    if (!label) return;
+    const stats = summarize(latency[transport]);
+    label.textContent = stats ? `RTT ${Math.round(last ?? stats.avg)} ms · avg ${stats.avg} ms` : 'RTT –';
+    const describe = mode => { const s = summarize(latency[mode]); return s ? `${TRANSPORT_LABEL[mode]}: avg ${s.avg} ms, p95 ${s.p95} ms, min ${s.min}, max ${s.max} (n=${s.n})` : `${TRANSPORT_LABEL[mode]}: no samples yet`; };
+    label.title = `Round-trip time from Send to the server's ack\n${describe('ws')}\n${describe('http')}`;
+  }
+  // For the report: type whatupLatency() in the browser console to copy the numbers.
+  globalThis.whatupLatency = () => ({ ws: summarize(latency.ws), http: summarize(latency.http) });
+
+  function updateTransportUi() {
+    document.querySelectorAll('[data-transport]').forEach(button => {
+      const selected = button.dataset.transport === transport;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    renderLatency();
+  }
+  function switchTransport(mode) {
+    if (mode === transport || !TRANSPORT_LABEL[mode]) return;
+    transport = mode;
+    localStorage.setItem(TRANSPORT_KEY, mode);
+    updateTransportUi();
+    if (!username || !password) return;
+    // Tear down the old door, then log in again. Pending messages stay in the outbox and are
+    // resent with the same ids over the new protocol.
+    stopSse();
+    if (socket) { const old = socket; socket = null; if (old.readyState < WebSocket.CLOSING) old.close(1000, 'Switching protocol'); }
+    authenticated = false;
+    for (const entry of outbox.values()) clearTimeout(entry.timer);
+    connect();
+    toast(`Now chatting over ${TRANSPORT_LABEL[mode]}.`);
+  }
+
   function safeSend(payload) {
+    if (transport !== 'ws') return false;     // control messages (join, sync, receipt) are WebSocket-only
     if (!socket || socket.readyState !== WebSocket.OPEN || !authenticated) {
       toast('You’re offline. Your message wasn’t sent yet.');
       return false;
@@ -115,8 +304,27 @@
     if (document.visibilityState !== 'visible') return;
     for (const message of messagesByConversation.get(key) || []) sendReceipt(message, 'read');
   }
+  /** Order by server seq; messages still waiting for their ack (no seq yet) go last, by time. */
+  function sortConversation(key) {
+    const list = messagesByConversation.get(key);
+    if (!list) return;
+    const order = m => (m.seq == null ? Number.MAX_SAFE_INTEGER : Number(m.seq));
+    list.sort((a, b) => order(a) - order(b) || Number(a.time || 0) - Number(b.time || 0));
+  }
   function receiveMessage(message) {
-    if (!message || !message.id || seenMessageIds.has(message.id)) return;
+    if (!message || !message.id) return;
+    if (seenMessageIds.has(message.id)) {
+      // Already shown (duplicate delivery, or the echo of our own optimistic message): never draw it
+      // twice, but keep the server's seq so the conversation stays in order.
+      const known = messageById.get(message.id);
+      if (known && known.seq == null && message.seq != null) {
+        known.seq = message.seq;
+        sortConversation(conversationFor(known));
+        if (activeConversation === conversationFor(known)) renderMessages();
+      }
+      saveSequence(message.seq);
+      return;
+    }
     seenMessageIds.add(message.id);
     saveSequence(message.seq);
     const key = conversationFor(message);
@@ -127,15 +335,15 @@
     if ((receiptRank[knownReceipt] || 0) > (receiptRank[message.deliveryStatus] || 0)) message.deliveryStatus = knownReceipt;
     else if (message.deliveryStatus && Object.hasOwn(receiptRank, message.deliveryStatus)) receiptStates.set(message.id, message.deliveryStatus);
     messageById.set(message.id, message);
-    list.sort((a, b) => Number(a.seq || 0) - Number(b.seq || 0));
     messagesByConversation.set(key, list);
+    sortConversation(key);
     ensureConversation(key);
     if (!message.to?.startsWith('group:') && message.to?.toLowerCase() === username
         && message.from?.toLowerCase() !== username) {
       sendReceipt(message, activeConversation === key && document.visibilityState === 'visible' ? 'read' : 'delivered');
     }
     if (activeConversation === key) renderMessages();
-    else unread.set(key, (unread.get(key) || 0) + 1);
+    else if ((message.from || '').toLowerCase() !== username) unread.set(key, (unread.get(key) || 0) + 1);
     renderConversations();
   }
   function processSocketMessage(message) {
@@ -158,11 +366,23 @@
       $('#selfAvatar').textContent = initials(username);
       $('#selfAvatar').setAttribute('aria-label', `Your avatar: ${username}`);
       updateProfileAction();
-      setConnection('online', 'Connected');
+      restoreOutbox();
+      if (transport === 'http') {
+        // Credentials are checked once at the WebSocket login door; then the chat moves to HTTP:
+        // REST POSTs to send, one Server-Sent Events stream to receive.
+        const loginSocket = socket; socket = null;
+        loginSocket.close(1000, 'Continuing over HTTP');
+        setConnection('connecting', 'Opening HTTP stream…');
+        startSse();
+        renderConversations();
+        return;
+      }
+      setConnection('online', `Connected · ${TRANSPORT_LABEL.ws}`);
       // Membership is in-memory on the server, so restore saved groups before requesting history.
       for (const group of groups) safeSend({ type: 'join', to: `group:${group}` });
       const lastSeq = Number(localStorage.getItem(SEQUENCE_PREFIX + username) || 0);
       safeSend({ type: 'sync', seq: lastSeq });
+      flushOutbox();
       renderConversations();
       return;
     }
@@ -190,7 +410,7 @@
       renderConversations(); toast(`You left “${group}”.`); return;
     }
     if (message.type === 'history') { saveSequence(message.seq); return; }
-    if (message.type === 'ack' && message.id) { setMessageReceipt(message.id, 'sent'); saveSequence(message.seq); return; }
+    if (message.type === 'ack' && message.id) { handleAck(message.id, message.seq); return; }
     if (message.type === 'receipt' && message.id) { setMessageReceipt(message.id, message.text); return; }
     if (message.type === 'chat') receiveMessage(message);
   }
@@ -219,7 +439,7 @@
         reconnectDelay = Math.min(reconnectDelay * 1.7, 12000);
       }
     });
-    currentSocket.addEventListener('error', () => setConnection('offline', 'Connection problem'));
+    currentSocket.addEventListener('error', () => { if (socket === currentSocket) setConnection('offline', 'Connection problem'); });
   }
   function openConversation(key) {
     activeConversation = key;
@@ -234,7 +454,10 @@
     renderMessages();
     markConversationRead(key);
     $('#messageInput').focus();
-    if (key.startsWith('group:')) safeSend({ type: 'join', to: key });
+    if (key.startsWith('group:')) {
+      if (transport === 'ws') safeSend({ type: 'join', to: key });
+      else toast('Group chat runs over WebSocket. Switch the protocol to WebSocket to message this group.');
+    }
   }
   function renderConversations() {
     const query = $('#searchInput').value.trim().toLowerCase();
@@ -285,7 +508,23 @@
       if (!mine) { const author = document.createElement('span'); author.className = 'message-author'; author.textContent = message.from || 'Someone'; content.append(author); }
       const bubble = document.createElement('div'); bubble.className = 'message-bubble'; bubble.textContent = message.text || '';
       const time = document.createElement('time'); time.className = 'message-time'; time.textContent = timeLabel(message.time);
-      if (mine && !activeConversation.startsWith('group:')) {
+      if (mine && message.localState) {
+        // Not acknowledged yet: a clock while the outbox keeps resending, a red mark if it gave up.
+        const failed = message.localState === 'failed';
+        const state = document.createElement('span');
+        state.className = `receipt-ticks ${failed ? 'failed' : 'pending'}`;
+        state.textContent = failed ? '!' : '◷';
+        state.title = failed ? 'Not delivered. Tap the message to try again.' : 'Sending…';
+        state.setAttribute('aria-label', state.title);
+        time.append(' ', state);
+        if (failed) {
+          bubble.classList.add('failed');
+          bubble.tabIndex = 0;
+          bubble.setAttribute('role', 'button');
+          bubble.addEventListener('click', () => retryMessage(message.id));
+          bubble.addEventListener('keydown', event => { if (event.key === 'Enter') retryMessage(message.id); });
+        }
+      } else if (mine && !activeConversation.startsWith('group:')) {
         const status = receiptRank[message.deliveryStatus] == null ? 'sent' : message.deliveryStatus;
         const ticks = document.createElement('span');
         ticks.className = `receipt-ticks${status === 'read' ? ' read' : ''}`;
@@ -324,8 +563,18 @@
   }
   function sendChat(text) {
     if (!activeConversation || !text.trim()) return;
+    if (transport === 'http' && activeConversation.startsWith('group:')) {
+      toast('Group chat runs over WebSocket. Switch the protocol to WebSocket to message this group.');
+      return;
+    }
+    // The id is made ONCE here; every resend reuses it, so the server and receivers can drop repeats.
     const payload = { type: 'chat', id: createMessageId(), to: activeConversation, text: text.trim(), time: Date.now() };
-    if (safeSend(payload)) $('#messageInput').value = '';
+    outbox.set(payload.id, { payload, attempts: 0, timer: null, lastSentAt: 0, failed: false });
+    saveOutbox();
+    receiveMessage({ ...payload, from: username, localState: 'pending' });   // show it right away
+    $('#messageInput').value = '';
+    if (isConnected()) transmit(payload.id);
+    else toast('You’re offline. Your message will send when you reconnect.');
   }
   function logout() {
     clearTimeout(reconnectTimer);
@@ -333,6 +582,9 @@
     authenticated = false;
     if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, 'User signed out');
     socket = null;
+    stopSse();
+    for (const entry of outbox.values()) clearTimeout(entry.timer);
+    outbox.clear();   // the saved copy stays in localStorage and is resent at the next sign-in
     username = '';
     activeConversation = null;
     messagesByConversation.clear();
@@ -426,6 +678,7 @@
     for (const name of names) safeSend({ type: 'invite', to: activeConversation, text: name });
     closeDialog('inviteDialog'); event.currentTarget.reset();
   });
+  document.querySelectorAll('[data-transport]').forEach(button => button.addEventListener('click', () => switchTransport(button.dataset.transport)));
   $('#backToChat').addEventListener('click', () => appShell.classList.add('chat-open'));
   $('#chatBackButton').addEventListener('click', () => appShell.classList.remove('chat-open'));
   authDialog.addEventListener('cancel', event => { if (!authenticated) event.preventDefault(); });
@@ -434,6 +687,7 @@
   });
   renderConversations();
   updateProfileAction();
+  updateTransportUi();
   if (!('WebSocket' in window)) { toast('This browser does not support real-time chat.'); return; }
   showAuth('login');
 })();
