@@ -27,6 +27,8 @@ public class MessageService {
         Message previous = messages.findById(message.getId()).orElse(null);
         if (previous != null) return previous;
 
+        // Clients cannot choose the initial state or mark their own messages read.
+        message.setDeliveryStatus("sent");
         Message saved = messages.saveAndFlush(message);
         // Deliver only after the database commit, and never deliver an idempotent retry twice.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -36,6 +38,30 @@ public class MessageService {
             }
         });
         return saved;
+    }
+
+    /** Records a recipient's delivered/read receipt for a direct message, never moving status backwards. */
+    @Transactional
+    public synchronized Message recordReceipt(String id, String recipient, String requestedStatus) {
+        Message message = messages.findById(id).orElse(null);
+        if (message == null || message.getTo() == null || message.getTo().startsWith("group:")
+                || !message.getTo().equals(recipient)) {
+            return null;
+        }
+
+        int currentRank = receiptRank(message.getDeliveryStatus());
+        int requestedRank = receiptRank(requestedStatus);
+        if (requestedRank < 1 || requestedRank <= currentRank) {
+            return message;
+        }
+        message.setDeliveryStatus(requestedStatus);
+        return messages.saveAndFlush(message);
+    }
+
+    private int receiptRank(String status) {
+        if ("read".equals(status)) return 2;
+        if ("delivered".equals(status)) return 1;
+        return 0;
     }
 
     @Transactional(readOnly = true)
