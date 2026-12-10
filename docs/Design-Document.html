@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatUp! — CSEN 503 Design Description</title>
+<style>
+  @page { size: A4; margin: 13mm 15mm 13mm; }
+  :root { --ink:#18363b; --muted:#5d777b; --teal:#1499a5; --cyan:#28c1cf; --line:#d8e8e9; --pale:#edf8f8; --navy:#163e48; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; color:var(--ink); font:11.2pt/1.34 "Segoe UI",Arial,sans-serif; }
+  .page { position:relative; page-break-after:always; break-after:page; padding:0 0 8mm; }
+  .page:last-child { page-break-after:auto; }
+  .topline { display:flex; align-items:center; gap:10px; padding-bottom:8px; border-bottom:2px solid var(--cyan); color:var(--muted); font-size:9pt; letter-spacing:.6px; text-transform:uppercase; }
+  .mark { display:grid; width:25px; height:25px; place-items:center; border-radius:8px; background:var(--cyan); color:white; font-size:11pt; font-weight:800; }
+  h1 { margin:17px 0 3px; color:var(--navy); font-size:25pt; line-height:1.08; letter-spacing:-.5px; }
+  .subtitle { margin:0 0 16px; color:var(--muted); font-size:11pt; }
+  h2 { margin:16px 0 6px; color:var(--teal); font-size:15pt; line-height:1.15; }
+  h3 { margin:11px 0 4px; color:var(--navy); font-size:11.5pt; }
+  p { margin:4px 0 7px; }
+  ul { margin:4px 0 8px; padding-left:20px; }
+  li { margin:2px 0; padding-left:1px; }
+  table { width:100%; margin:7px 0 9px; border-collapse:collapse; font-size:9.7pt; line-height:1.25; }
+  th { background:var(--navy); color:#fff; font-weight:700; text-align:left; }
+  th,td { padding:6px 7px; border:1px solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#f7fbfb; }
+  .callout { margin:8px 0; padding:8px 10px; border-left:3px solid var(--cyan); border-radius:0 7px 7px 0; background:var(--pale); }
+  .flow { display:grid; grid-template-columns:1fr 18px 1fr 18px 1fr; align-items:stretch; gap:4px; margin:8px 0 11px; }
+  .node { padding:8px; border:1px solid var(--line); border-radius:8px; background:#f8fcfc; text-align:center; }
+  .node b { display:block; color:var(--navy); }
+  .arrow { align-self:center; color:var(--teal); font-size:15pt; font-weight:700; text-align:center; }
+  .foot { position:absolute; bottom:0; left:0; right:0; display:flex; justify-content:space-between; padding-top:5px; border-top:1px solid var(--line); color:#789094; font-size:8.5pt; }
+  .small { color:var(--muted); font-size:9.5pt; }
+  .tight td,.tight th { padding:5px 6px; }
+  .pill { display:inline-block; padding:2px 6px; border-radius:8px; background:#def4f4; color:#117d88; font-size:9pt; font-weight:700; }
+  @media screen { body { background:#eaf2f3; } .page { width:180mm; margin:10mm auto; padding:0 0 8mm; background:white; } }
+</style>
+</head>
+<body>
+<section class="page">
+  <div class="topline"><span class="mark">W!</span><span>CSEN 503 · Winter 2026 · Design description</span></div>
+  <h1>WhatUp!</h1>
+  <p class="subtitle">Real-time client-server messaging over WebSocket and HTTP/SSE</p>
+  <div class="callout"><b>Team:</b> Abdelhamid Hesham (1) · Laila Elyamanay (2) · Ahmad Abdelmonem (3) · Omar Oriba (4)<br><b>TA:</b> Abdulrahman Abutur · <b>Evaluation:</b> 14 December 2026, 12:45 PM</div>
+
+  <h2>1. System design</h2>
+  <p>WhatUp! is a mobile-friendly browser chat. One laptop runs a Spring Boot server, and phones or desktop browsers connect over the same local network. The server binds to <code>0.0.0.0:8080</code>; the browser opens <code>http://&lt;laptop-IPv4&gt;:8080</code>.</p>
+  <div class="flow">
+    <div class="node"><b>Browser clients</b>WhatUp! UI<br>contacts · groups · receipts</div><div class="arrow">↔</div>
+    <div class="node"><b>Spring Boot</b>WebSocket · REST · SSE<br>services · monitoring</div><div class="arrow">↔</div>
+    <div class="node"><b>File-backed H2</b>accounts · messages<br>sequence · receipts</div>
+  </div>
+  <ul>
+    <li><b>Network and link:</b> team devices use Wi-Fi or a phone hotspot. The server’s IPv4 address is used by other devices; firewall permission may be needed on the private network.</li>
+    <li><b>Transport:</b> both protocols use TCP. WebSocket upgrades HTTP to a persistent, full-duplex connection. HTTP uses request/response calls plus an SSE connection for live server push.</li>
+    <li><b>Shared message layer:</b> REST and WebSocket call <code>MessageService</code>, which saves messages, de-duplicates IDs, allocates database sequences, and advances direct-message receipts.</li>
+  </ul>
+
+  <h2>2. Protocol A — JSON over WebSocket</h2>
+  <p>Clients connect to <code>ws://&lt;host&gt;:8080/chat</code>, authenticate with <code>login</code>, then exchange JSON frames on one connection. A chat frame carries a unique <code>id</code>, recipient <code>to</code>, text, time, and server-assigned sequence. The authenticated session supplies the authoritative sender.</p>
+  <table class="tight">
+    <thead><tr><th>Frame</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>login</code></td><td>Validate username/password using the registered account; associate the session with that user.</td></tr>
+      <tr><td><code>chat</code></td><td>Persist a direct or group message, then route it to the recipient or active group members.</td></tr>
+      <tr><td><code>sync</code></td><td>Replay direct and joined-group history after the client’s last sequence.</td></tr>
+      <tr><td><code>receipt</code></td><td>Advance a direct message from sent to delivered/read. Lower receipt states cannot overwrite higher states.</td></tr>
+      <tr><td><code>join / invite / leave</code></td><td>Manage group membership; invite targets must have an account.</td></tr>
+      <tr><td><code>ack / history / groupList / error</code></td><td>Confirm login or message acceptance, finish sync, restore group names, or report a rejected request.</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span>WhatUp! · Design and protocol overview</span><span>Page 1 of 3</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="mark">W!</span><span>Protocol design · persistence · reliability</span></div>
+  <h1 style="font-size:22pt">Two ways to exchange messages</h1>
+  <p class="subtitle">Both application protocols share stored messages and sequence numbers.</p>
+
+  <h2>3. Protocol B — HTTP REST and Server-Sent Events</h2>
+  <table class="tight">
+    <thead><tr><th>Endpoint</th><th>Request and response</th><th>Role</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/users</code></td><td>Username and password → account created, or a validation/duplicate error.</td><td>Registration</td></tr>
+      <tr><td><code>POST /api/messages</code></td><td>Message JSON → <code>{type:"ack", id, seq}</code>.</td><td>Send and acknowledge</td></tr>
+      <tr><td><code>GET /api/messages?user=U&amp;after=N</code></td><td>JSON list of messages with sequence greater than N.</td><td>History and sync</td></tr>
+      <tr><td><code>GET /api/stream?user=U&amp;after=N</code></td><td>Named <code>chat</code> events; event IDs are database sequences.</td><td>Live push and replay</td></tr>
+      <tr><td><code>GET /stats</code></td><td>JSON counters, shown by <code>/stats.html</code>.</td><td>Monitoring</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>For a retry, the sender reuses the same message ID. The service returns the original saved message and does not publish it again.</li>
+    <li>For reconnect, the SSE browser sends <code>Last-Event-ID</code>; the server replays later messages. First connection can supply <code>?after=SEQ</code>.</li>
+    <li>REST requests send messages and fetch history. The long-lived SSE stream receives new messages. WebSocket carries both directions over one persistent connection.</li>
+  </ul>
+  <div class="callout"><b>Implemented scope:</b> the WhatUp! browser interface currently uses WebSocket. REST/SSE is implemented and exercised by the load tool for direct-message traffic; HTTP/SSE group fan-out and a browser protocol switch are not implemented.</div>
+
+  <h2>4. Persistence and reliability choices</h2>
+  <ul>
+    <li><b>Accounts:</b> `RegistrationService` normalizes usernames to lowercase, enforces uniqueness and validation, and stores BCrypt password hashes rather than raw passwords.</li>
+    <li><b>Messages:</b> file-backed H2 at <code>./data/chatapp</code> stores users, messages and database-generated sequence numbers. The sequence allows ordered history after reconnect or restart.</li>
+    <li><b>Idempotency:</b> a message ID is the retry key. Saving an existing ID returns the original row and avoids a second delivery event.</li>
+    <li><b>Connection handling:</b> WebSocket and SSE sessions are tracked independently. Closing one removes only that session; other clients continue to chat.</li>
+    <li><b>Message ticks:</b> direct-message receipt states are persisted and only move forward: sent → delivered → read. The UI stores the maximum receipt per message so later traffic does not gray an older read message.</li>
+  </ul>
+  <h2>5. Live monitoring</h2>
+  <p><code>StatsService</code> uses atomic counters for active and peak connections, total connections, accepted messages, and message rate over a rolling 10-second window. The dashboard refreshes every second; the demo can show concurrent connection counts and changing message metrics without a reload.</p>
+  <div class="foot"><span>WhatUp! · Design and protocol overview</span><span>Page 2 of 3</span></div>
+</section>
+
+<section class="page">
+  <div class="topline"><span class="mark">W!</span><span>Additional features · evaluation evidence · known limits</span></div>
+  <h1 style="font-size:22pt">Features and evaluation</h1>
+  <p class="subtitle">Two selected features extend the real-time messaging core.</p>
+
+  <h2>6. Additional feature A — accounts and persistent history</h2>
+  <ul>
+    <li><b>What it does:</b> lets a user register, sign in, and retrieve prior direct messages after reconnect or server restart.</li>
+    <li><b>How it works:</b> BCrypt account hashes and messages are stored in file-backed H2. A database sequence orders messages; WebSocket sync, REST history, and SSE replay query messages after the client’s saved sequence.</li>
+    <li><b>Design decision:</b> both delivery protocols reuse one service so de-duplication, ordering, and message storage behave the same.</li>
+    <li><b>Known limit:</b> HTTP send/stream endpoints use the supplied username fields and do not authenticate accounts like WebSocket login does. They are intended for the class demo network.</li>
+  </ul>
+
+  <h2>7. Additional feature B — multi-user group chat</h2>
+  <ul>
+    <li><b>What it does:</b> users can create or join a named group, invite registered accounts, exchange group messages, and leave.</li>
+    <li><b>How it works:</b> <code>GroupService</code> tracks current members; a saved group message is routed to connected member sessions. Joined groups are included in WebSocket sync.</li>
+    <li><b>Design decision:</b> membership is shared by server components in an in-memory concurrent map; message contents remain in the durable message database.</li>
+    <li><b>Known limit:</b> group membership is not persisted, so a server restart clears members. Rejoin and re-invite after restart. Group routing is implemented for WebSocket; the REST/SSE path currently supports direct messaging.</li>
+  </ul>
+
+  <h2>8. Performance and verification</h2>
+  <ul>
+    <li><b>Method:</b> `perf/LoadTestClient.java` creates a ring of clients, records acknowledgement and delivery latency, and checks losses/duplicates. Each setup ran three times; the middle delivery-average run is reported.</li>
+    <li><b>Environment:</b> Lenovo laptop with Intel Core i5-7200U; Spring Boot and H2 ran on the same laptop over localhost. Results do not include phone Wi-Fi delay.</li>
+    <li><b>Example at five WebSocket clients:</b> 200 messages; 5.74 ms average delivery, 4.42 ms median, 12.73 ms p95. Across 24 recorded runs, the report lists zero losses, duplicates, or errors.</li>
+    <li><b>Automated verification:</b> `.\mvnw.cmd test` passed five tests covering registration and password hashes, message de-duplication, receipt progression, and database persistence across restart.</li>
+  </ul>
+  <div class="callout"><b>Evaluation readiness:</b> rehearse with every phone on the actual demo Wi-Fi/hotspot, demonstrate reconnect without refresh and live metrics, keep screens awake, and be ready to explain one design choice and one limit. The demo checklist is in <code>docs/Demo-Run-Sheet.md</code>.</div>
+  <p class="small">Repository: github.com/OmarOriba/ChatApp · TA: Abdulrahman Abutur · Evaluation: 14 December 2026, 12:45 PM</p>
+  <div class="foot"><span>WhatUp! · Design and protocol overview</span><span>Page 3 of 3</span></div>
+</section>
+</body>
+</html>

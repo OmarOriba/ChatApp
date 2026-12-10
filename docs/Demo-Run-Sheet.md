@@ -1,0 +1,57 @@
+# WhatUp! demo run sheet
+
+**Evaluation:** 14 December 2026 at 12:45 PM
+**TA:** Abdulrahman Abutur
+**Live demonstration window:** Keep the main demo within five minutes; the appointment is ten minutes.
+
+## Before the appointment
+
+- [ ] Pull the latest `main` on the demo laptop.
+- [ ] Use JDK 21. Run `.\mvnw.cmd test` and confirm all tests pass.
+- [ ] Start the server with `.\mvnw.cmd spring-boot:run` and wait for the Spring Boot “Started” line.
+- [ ] Keep the server running throughout the demo. Group membership is memory-only and is cleared by a server restart.
+- [ ] Connect all team phones and the demo laptop to the same Wi-Fi/hotspot. Open `http://<laptop-IPv4>:8080` on each phone.
+- [ ] Set each phone screen timeout/auto-lock to at least 10 minutes. Keep the screens awake during the demo.
+- [ ] Have each member sign in to a WhatUp! account. Confirm all phones connect before the TA starts timing.
+- [ ] Keep `/stats.html` open on the laptop so the TA can see live connection and message metrics.
+- [ ] Prepare two accounts for direct chat, and one group with at least three members. Keep accounts and passwords ready for the team.
+- [ ] Export `docs/Design-Document.html` to a PDF, verify it is three pages, and keep the PDF and README available in the repository. No printed copy is required by the newer evaluation rubric.
+
+## Five-minute flow
+
+1. **Connect and show metrics (about 30 seconds):** Open the dashboard; show active WebSocket connections increasing as each phone signs in.
+2. **Direct chat and separate histories (about 60 seconds):** Send messages in both directions. Switch chats on one phone and show each conversation in its own log.
+3. **Message encoding and speed (about 45 seconds):** Send a line containing Arabic text, quotes, braces, backslash, literal `\n`, literal `\t`, and a real line break. Send two messages quickly; confirm they arrive separately and unchanged.
+4. **Offline sync (about 60 seconds):** Put Phone B in airplane mode. From Phone A, send B two or three messages. Restore B’s network without refreshing the page; wait for the missed messages to appear once.
+5. **Multiple clients and disconnect handling (about 45 seconds):** Keep A/B/C chatting, then close one phone’s browser tab. Show the server still delivers between the others and the connection count decreases.
+6. **Group chat and receipts (about 45 seconds):** Create/open a group, invite an existing account, send a group message, and leave from one member. For a direct message, show sent, delivered, then read ticks; send another message and show the older one stays blue.
+7. **Protocol comparison if time allows:** Explain that the browser UI uses WebSocket; REST/SSE is the second implemented path and is exercised by `perf/LoadTestClient.java` and the HTTP endpoints. Do not claim that the browser UI has an HTTP/SSE mode.
+
+## If the TA asks for the HTTP/SSE protocol
+
+- Show `docs/PROTOCOL-http.md` and the endpoint list in the README.
+- Point out that `POST /api/messages` acknowledges with ID and sequence, `GET /api/messages` provides history, and `GET /api/stream` pushes live events and replays after `Last-Event-ID`.
+- Run the client in a second PowerShell window while the app server stays running:
+
+```powershell
+java perf/LoadTestClient.java http 5 40 localhost:8080
+```
+
+- For WebSocket comparison, run:
+
+```powershell
+java perf/LoadTestClient.java ws 5 40 localhost:8080
+```
+
+- These load-tool runs demonstrate the protocol endpoints; they do not switch the WhatUp! browser interface from WebSocket to HTTP/SSE.
+
+## Must-know design limits
+
+- Group membership is kept in server memory, not H2. Restarting the server clears it; create/join groups and invite members again for the demo.
+- Group message fan-out is implemented through WebSocket. HTTP/SSE currently demonstrates direct messaging, not group fan-out.
+- HTTP message endpoints identify senders using request fields and are not authenticated like WebSocket login. Keep the server on the trusted demo network.
+- The published performance results were measured on localhost; they do not include phone Wi-Fi latency.
+
+## Team explanation prep
+
+Each member should locate their classes and explain one design decision plus one known limitation in under one minute. The TA may choose any member and any file. Review `README.md`, [`Design-Document.html`](Design-Document.html), the exported PDF, and the relevant source files before the slot.
