@@ -86,7 +86,7 @@ The committed test suite covers registration/password hashing, message retry de-
 
 ## Submission and demo prep
 
-- The editable design-description source is [`docs/Design-Document.html`](docs/Design-Document.html). Export it to PDF and verify it is three pages before submission.
+- The three-page design description is [`docs/Design-Document.pdf`](docs/Design-Document.pdf); its editable source is [`docs/Design-Document.html`](docs/Design-Document.html).
 - Use [`docs/Demo-Run-Sheet.md`](docs/Demo-Run-Sheet.md) to rehearse the five-minute live demonstration and the phone/network checks.
 - Member 1: Abdelhamid Hesham — WebSocket server, group-chat routing, receipts, and the committed WhatUp! client.
 - Member 2: Laila Elyamanay — frontend/demo role in the team plan; confirm her actual contribution and commit it under her GitHub account before evaluation.

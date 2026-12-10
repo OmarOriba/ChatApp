@@ -15,7 +15,7 @@
 - [ ] Have each member sign in to a WhatUp! account. Confirm all phones connect before the TA starts timing.
 - [ ] Keep `/stats.html` open on the laptop so the TA can see live connection and message metrics.
 - [ ] Prepare two accounts for direct chat, and one group with at least three members. Keep accounts and passwords ready for the team.
-- [ ] Export `docs/Design-Document.html` to a PDF, verify it is three pages, and keep the PDF and README available in the repository. No printed copy is required by the newer evaluation rubric.
+- [ ] Confirm the three-page `docs/Design-Document.pdf` opens on the demo laptop and keep the README available. No printed copy is required by the newer evaluation rubric.
 
 ## Five-minute flow
 
@@ -54,4 +54,4 @@ java perf/LoadTestClient.java ws 5 40 localhost:8080
 
 ## Team explanation prep
 
-Each member should locate their classes and explain one design decision plus one known limitation in under one minute. The TA may choose any member and any file. Review `README.md`, [`Design-Document.html`](Design-Document.html), the exported PDF, and the relevant source files before the slot.
+Each member should locate their classes and explain one design decision plus one known limitation in under one minute. The TA may choose any member and any file. Review `README.md`, [`Design-Document.html`](Design-Document.html), [`Design-Document.pdf`](Design-Document.pdf), and the relevant source files before the slot.
