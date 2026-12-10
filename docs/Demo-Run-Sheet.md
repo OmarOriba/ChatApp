@@ -25,7 +25,7 @@
 4. **Offline sync (about 60 seconds):** Put Phone B in airplane mode. From Phone A, send B two or three messages. Restore B’s network without refreshing the page; wait for the missed messages to appear once.
 5. **Multiple clients and disconnect handling (about 45 seconds):** Keep A/B/C chatting, then close one phone’s browser tab. Show the server still delivers between the others and the connection count decreases.
 6. **Group chat and receipts (about 45 seconds):** Create/open a group, invite an existing account, send a group message, and leave from one member. For a direct message, show sent, delivered, then read ticks; send another message and show the older one stays blue.
-7. **Protocol comparison if time allows:** Explain that the browser UI uses WebSocket; REST/SSE is the second implemented path and is exercised by `perf/LoadTestClient.java` and the HTTP endpoints. Do not claim that the browser UI has an HTTP/SSE mode.
+7. **Protocol comparison if time allows (about 30 seconds):** On Phone A, tap **HTTP + SSE** in the Protocol card. Show `/stats.html`: one WebSocket connection drops and one SSE connection appears. Send a direct message A → B and reply B → A; both arrive. Point at the RTT readout under the switch, which keeps separate round-trip averages for WebSocket and HTTP. Switch back to WebSocket before group chat.
 
 ## If the TA asks for the HTTP/SSE protocol
 
@@ -43,7 +43,7 @@ java perf/LoadTestClient.java http 5 40 localhost:8080
 java perf/LoadTestClient.java ws 5 40 localhost:8080
 ```
 
-- These load-tool runs demonstrate the protocol endpoints; they do not switch the WhatUp! browser interface from WebSocket to HTTP/SSE.
+- The browser itself can also switch protocols (step 7). In HTTP mode, typing `whatupLatency()` in the browser console prints the measured round-trip averages for both protocols.
 
 ## Must-know design limits
 

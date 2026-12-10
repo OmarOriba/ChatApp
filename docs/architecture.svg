@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1499a5"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b9295"/></marker>
+  </defs>
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <!-- Clients -->
+  <text x="30" y="34" font-size="15" font-weight="700" fill="#163e48" letter-spacing="1">CLIENTS (phones / laptops)</text>
+  <rect x="30" y="50" width="300" height="430" rx="16" fill="#f4fafa" stroke="#d8e8e9"/>
+  <g font-size="13" fill="#18363b">
+    <rect x="50" y="70" width="260" height="120" rx="12" fill="#fff" stroke="#28c1cf"/>
+    <text x="66" y="95" font-weight="700" font-size="14">WhatUp! page (React + app.js)</text>
+    <text x="66" y="118">Login · chat list · bubbles · groups</text>
+    <text x="66" y="138">Switch: WebSocket | HTTP + SSE</text>
+    <text x="66" y="158">RTT readout (send → ack)</text>
+    <text x="66" y="178" fill="#5d777b">Responsive: phone and desktop</text>
+    <rect x="50" y="205" width="260" height="140" rx="12" fill="#fff" stroke="#28c1cf"/>
+    <text x="66" y="230" font-weight="700" font-size="14">Reliability in the browser</text>
+    <text x="66" y="253">Outbox: UUID per message, kept</text>
+    <text x="66" y="271">until ack; resend same id after 4 s</text>
+    <text x="66" y="293">Seen-id set: drop duplicates</text>
+    <text x="66" y="315">Reconnect with backoff, then</text>
+    <text x="66" y="333">sync after last seq (localStorage)</text>
+    <rect x="50" y="360" width="260" height="100" rx="12" fill="#fff" stroke="#d8e8e9"/>
+    <text x="66" y="385" font-weight="700" font-size="14">stats.html (monitoring)</text>
+    <text x="66" y="408">Polls GET /stats every second</text>
+    <text x="66" y="428" fill="#5d777b">connections · messages · msg/s</text>
+  </g>
+  <!-- Network -->
+  <rect x="360" y="190" width="130" height="150" rx="12" fill="#edf8f8" stroke="#28c1cf" stroke-dasharray="5 4"/>
+  <text x="425" y="220" text-anchor="middle" font-size="13" font-weight="700" fill="#163e48">Wi-Fi / hotspot</text>
+  <text x="425" y="242" text-anchor="middle" font-size="12" fill="#5d777b">IP: laptop IPv4</text>
+  <text x="425" y="260" text-anchor="middle" font-size="12" fill="#5d777b">port 8080</text>
+  <text x="425" y="285" text-anchor="middle" font-size="12" fill="#18363b" font-weight="700">TCP</text>
+  <text x="425" y="305" text-anchor="middle" font-size="11" fill="#5d777b">link · network ·</text>
+  <text x="425" y="321" text-anchor="middle" font-size="11" fill="#5d777b">transport layers</text>
+  <line x1="310" y1="130" x2="360" y2="230" stroke="#1499a5" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)"/>
+  <line x1="310" y1="410" x2="360" y2="310" stroke="#7b9295" stroke-width="2" marker-end="url(#g)"/>
+  <!-- Server -->
+  <text x="520" y="34" font-size="15" font-weight="700" fill="#163e48" letter-spacing="1">ONE SPRING BOOT PROGRAM (Tomcat on 0.0.0.0:8080)</text>
+  <rect x="520" y="50" width="650" height="490" rx="16" fill="#fbfdfd" stroke="#d8e8e9"/>
+  <line x1="490" y1="265" x2="520" y2="265" stroke="#1499a5" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="540" y="78" font-size="12" font-weight="700" fill="#1499a5" letter-spacing="1">CONTROLLERS (the doors)</text>
+  <g font-size="12" fill="#18363b">
+    <rect x="540" y="88" width="190" height="78" rx="10" fill="#fff" stroke="#28c1cf" stroke-width="2"/>
+    <text x="552" y="110" font-weight="700" font-size="13">ChatHandler</text>
+    <text x="552" y="128">Protocol 1: WebSocket /chat</text>
+    <text x="552" y="146" fill="#5d777b">login · chat · sync · receipt</text>
+    <text x="552" y="160" fill="#5d777b">join · invite · leave</text>
+    <rect x="745" y="88" width="190" height="78" rx="10" fill="#fff" stroke="#28c1cf" stroke-width="2"/>
+    <text x="757" y="110" font-weight="700" font-size="13">MessageController</text>
+    <text x="757" y="128">Protocol 2: REST + SSE</text>
+    <text x="757" y="146" fill="#5d777b">POST/GET /api/messages</text>
+    <text x="757" y="160" fill="#5d777b">GET /api/stream</text>
+    <rect x="950" y="88" width="200" height="34" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="962" y="110" font-weight="700">RegistrationController</text>
+    <rect x="950" y="132" width="200" height="34" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="962" y="154" font-weight="700">StatsController /stats</text>
+  </g>
+  <text x="1150" y="208" text-anchor="end" font-size="12" font-weight="700" fill="#1499a5" letter-spacing="1">SERVICES (the logic)</text>
+  <g font-size="12" fill="#18363b">
+    <rect x="540" y="218" width="290" height="92" rx="10" fill="#edf8f8" stroke="#1499a5" stroke-width="2"/>
+    <text x="552" y="240" font-weight="700" font-size="13">MessageService (shared by both doors)</text>
+    <text x="552" y="260">save · de-duplicate by id · assign seq</text>
+    <text x="552" y="278">findAfter(user, seq) · receipts</text>
+    <text x="552" y="298" fill="#5d777b">publishes MessageSavedEvent</text>
+    <rect x="845" y="218" width="145" height="42" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="857" y="236" font-weight="700">GroupService</text>
+    <text x="857" y="252" fill="#5d777b">members in memory</text>
+    <rect x="1005" y="218" width="145" height="42" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="1017" y="236" font-weight="700">StatsService</text>
+    <text x="1017" y="252" fill="#5d777b">AtomicLong counters</text>
+    <rect x="845" y="268" width="305" height="42" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="857" y="286" font-weight="700">RegistrationService</text>
+    <text x="857" y="302" fill="#5d777b">usernames · BCrypt password hashes</text>
+  </g>
+  <line x1="635" y1="166" x2="635" y2="216" stroke="#1499a5" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="800" y1="166" x2="760" y2="216" stroke="#1499a5" stroke-width="2" marker-end="url(#a)"/>
+  <!-- event fan-out -->
+  <path d="M 540 280 C 500 280 500 140 538 140" fill="none" stroke="#e07a5f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <path d="M 815 216 C 835 195 885 195 905 170" fill="none" stroke="#e07a5f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <text x="905" y="190" font-size="11" fill="#c4583e">event → push to WS + SSE users</text>
+  <text x="540" y="350" font-size="12" font-weight="700" fill="#1499a5" letter-spacing="1">REPOSITORIES + DATABASE</text>
+  <g font-size="12" fill="#18363b">
+    <rect x="540" y="360" width="290" height="40" rx="10" fill="#fff" stroke="#d8e8e9"/>
+    <text x="552" y="385" font-weight="700">MessageRepository · UserAccountRepository</text>
+    <rect x="540" y="420" width="290" height="90" rx="14" fill="#163e48"/>
+    <text x="556" y="447" font-weight="700" font-size="14" fill="#fff">H2 database (file: ./data/chatapp)</text>
+    <text x="556" y="469" fill="#d8f1f2">messages: seq, id, from, to, text,</text>
+    <text x="556" y="487" fill="#d8f1f2">time, deliveryStatus · user accounts</text>
+  </g>
+  <line x1="790" y1="310" x2="790" y2="358" stroke="#1499a5" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="790" y1="400" x2="790" y2="418" stroke="#1499a5" stroke-width="2" marker-end="url(#a)"/>
+  <g font-size="12" fill="#18363b">
+    <rect x="860" y="360" width="290" height="150" rx="12" fill="#fff" stroke="#d8e8e9"/>
+    <text x="874" y="384" font-weight="700" font-size="13">Journey of one message</text>
+    <text x="874" y="406">1  Page makes UUID, puts it in outbox</text>
+    <text x="874" y="425">2  Sends over WebSocket or HTTP POST</text>
+    <text x="874" y="444">3  MessageService stores it once, gives seq</text>
+    <text x="874" y="463">4  Event pushes it to recipient (WS / SSE)</text>
+    <text x="874" y="482">5  Sender gets ack {id, seq} → outbox cleared</text>
+    <text x="874" y="501" fill="#5d777b">Offline? sync after last seq on reconnect</text>
+  </g>
+</svg>
