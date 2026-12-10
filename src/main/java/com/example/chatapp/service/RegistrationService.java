@@ -45,6 +45,11 @@ public class RegistrationService {
         }
     }
 
+    public boolean isRegistered(String requestedUsername) {
+        if (requestedUsername == null || !requestedUsername.matches("[A-Za-z0-9_]{3,32}")) return false;
+        return users.existsByUsername(requestedUsername.toLowerCase(Locale.ROOT));
+    }
+
     /** Returns the account only when the supplied password matches its stored BCrypt hash. */
     public Optional<UserAccount> authenticate(String requestedUsername, String password) {
         if (requestedUsername == null || password == null || password.length() < 8

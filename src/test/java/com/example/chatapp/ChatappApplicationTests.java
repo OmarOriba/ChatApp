@@ -15,6 +15,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,5 +76,22 @@ class ChatappApplicationTests {
 		assertEquals(1, messages.findAfter("recipient", stored.getSeq() - 1).size());
 		assertTrue(messages.findAfter("sender", stored.getSeq() - 1).stream()
 				.anyMatch(message -> id.equals(message.getId())));
+	}
+
+	@Test
+	void directMessageReceiptsAdvanceFromSentToDeliveredToRead() {
+		String id = UUID.randomUUID().toString();
+		Message outgoing = new Message();
+		outgoing.setId(id);
+		outgoing.setFrom("receipt_sender");
+		outgoing.setTo("receipt_recipient");
+		outgoing.setText("receipt check");
+		outgoing.setTime(System.currentTimeMillis());
+
+		assertEquals("sent", messages.save(outgoing).getDeliveryStatus());
+		assertNull(messages.recordReceipt(id, "someone_else", "delivered"));
+		assertEquals("delivered", messages.recordReceipt(id, "receipt_recipient", "delivered").getDeliveryStatus());
+		assertEquals("read", messages.recordReceipt(id, "receipt_recipient", "read").getDeliveryStatus());
+		assertEquals("read", messages.recordReceipt(id, "receipt_recipient", "delivered").getDeliveryStatus());
 	}
 }

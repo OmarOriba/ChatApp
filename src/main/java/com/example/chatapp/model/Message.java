@@ -36,6 +36,9 @@ public class Message {
     @Column(nullable = false)
     private Long time;
 
+    // Sent is the initial state; direct-message recipients can advance it to delivered/read.
+    private String deliveryStatus = "sent";
+
     public Message() { }
 
     public String getType() { return type; }
@@ -58,4 +61,7 @@ public class Message {
 
     public Long getTime() { return time; }
     public void setTime(Long time) { this.time = time; }
+
+    public String getDeliveryStatus() { return deliveryStatus; }
+    public void setDeliveryStatus(String deliveryStatus) { this.deliveryStatus = deliveryStatus; }
 }

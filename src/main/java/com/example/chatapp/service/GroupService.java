@@ -20,6 +20,15 @@ public class GroupService {
         return true;
     }
 
+    public boolean leave(String groupName, String username) {
+        String group = normalizeGroupName(groupName);
+        if (group == null || username == null) return false;
+        Set<String> members = membersByGroup.get(group);
+        if (members == null || !members.remove(username)) return false;
+        if (members.isEmpty()) membersByGroup.remove(group, members);
+        return true;
+    }
+
     public Set<String> membersOf(String groupAddress) {
         String group = normalizeGroupName(groupAddress);
         if (group == null) {

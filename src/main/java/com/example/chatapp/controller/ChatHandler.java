@@ -79,7 +79,10 @@ public class ChatHandler extends TextWebSocketHandler {
         switch (message.getType().trim().toLowerCase(Locale.ROOT)) {
             case "login" -> handleLogin(session, textMessage.getPayload());
             case "join" -> handleJoin(session, message);
+            case "invite" -> handleInvite(session, message);
+            case "leave" -> handleLeave(session, message);
             case "chat" -> handleChat(session, message);
+            case "receipt" -> handleReceipt(session, message);
             case "sync" -> handleSync(session, message);
             case "ping" -> sendControl(session, "pong", null, null, null);
             default -> sendError(session, "Unknown type: " + message.getType());
@@ -110,6 +113,12 @@ public class ChatHandler extends TextWebSocketHandler {
         }
         userSessions.computeIfAbsent(username, ignored -> ConcurrentHashMap.newKeySet()).add(session);
         sendControl(session, "ack", null, null, "login ok");
+        try {
+            sendControl(session, "groupList", null, null,
+                    mapper.writeValueAsString(groupService.groupsFor(username)));
+        } catch (JacksonException exception) {
+            sendError(session, "Could not load your groups");
+        }
     }
 
     private record LoginCredentials(String from, String password) { }
@@ -129,6 +138,33 @@ public class ChatHandler extends TextWebSocketHandler {
 
         groupService.join(group, username);
         sendControl(session, "ack", null, "group:" + group, "joined");
+    }
+
+    private void handleInvite(WebSocketSession session, Message message) {
+        String inviter = loggedInUser(session);
+        String group = GroupService.normalizeGroupName(message.getTo());
+        String invitee = message.getText() == null ? "" : message.getText().trim().toLowerCase(Locale.ROOT);
+        if (inviter == null) { sendError(session, "Login first"); return; }
+        if (group == null || !groupService.isMember(group, inviter)) { sendError(session, "You must be in the group to invite people"); return; }
+        if (!registrationService.isRegistered(invitee)) { sendError(session, "No WhatUp! account found for " + invitee); return; }
+        groupService.join(group, invitee);
+        Message invitation = new Message();
+        invitation.setType("groupInvite");
+        invitation.setTo("group:" + group);
+        invitation.setText(group);
+        for (WebSocketSession target : userSessions.getOrDefault(invitee, Set.of())) send(target, invitation);
+        sendControl(session, "ack", null, "group:" + group, "invited " + invitee);
+    }
+
+    private void handleLeave(WebSocketSession session, Message message) {
+        String username = loggedInUser(session);
+        String group = GroupService.normalizeGroupName(message.getTo());
+        if (username == null) { sendError(session, "Login first"); return; }
+        if (group == null || !groupService.leave(group, username)) { sendError(session, "You are not a member of that group"); return; }
+        Message removed = new Message();
+        removed.setType("groupRemoved");
+        removed.setTo("group:" + group);
+        for (WebSocketSession memberSession : userSessions.getOrDefault(username, Set.of())) send(memberSession, removed);
     }
 
     private void handleChat(WebSocketSession session, Message message) {
@@ -167,6 +203,36 @@ public class ChatHandler extends TextWebSocketHandler {
         // This counts accepted WebSocket chat requests, including idempotent retries.
         stats.messageHandled();
         sendAck(session, saved.getId(), saved.getSeq());
+    }
+
+    private void handleReceipt(WebSocketSession session, Message receipt) {
+        String recipient = loggedInUser(session);
+        if (recipient == null) {
+            sendError(session, "Login first");
+            return;
+        }
+        String status = receipt.getText() == null ? "" : receipt.getText().trim().toLowerCase(Locale.ROOT);
+        if (receipt.getId() == null || receipt.getId().isBlank()
+                || (!status.equals("delivered") && !status.equals("read"))) {
+            sendError(session, "Receipt needs a message id and delivered/read status");
+            return;
+        }
+
+        Message saved = messageService.recordReceipt(receipt.getId(), recipient, status);
+        if (saved == null) {
+            sendError(session, "Receipt does not match a direct message for this account");
+            return;
+        }
+
+        Message update = new Message();
+        update.setType("receipt");
+        update.setId(saved.getId());
+        update.setFrom(recipient);
+        update.setTo(saved.getFrom());
+        update.setText(saved.getDeliveryStatus() == null ? "sent" : saved.getDeliveryStatus());
+        for (WebSocketSession senderSession : userSessions.getOrDefault(saved.getFrom(), Set.of())) {
+            send(senderSession, update);
+        }
     }
 
     private void handleSync(WebSocketSession session, Message request) {
@@ -259,6 +325,7 @@ public class ChatHandler extends TextWebSocketHandler {
         response.setTo(to);
         response.setText(text);
         response.setSeq(sequence);
+        response.setDeliveryStatus(null);
         send(session, response);
     }
 
