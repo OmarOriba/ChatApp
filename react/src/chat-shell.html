@@ -4,6 +4,7 @@
       <div class="brand-row">
         <img class="brand-logo" src="/assets/whatup-logo.jpeg" alt="WhatUp! logo">
         <div><div class="brand-name">WhatUp<span>!</span></div><div class="brand-caption">Good conversations start here</div></div>
+        <button class="icon-button theme-toggle" id="themeToggle" type="button" title="Switch to night mode" aria-label="Switch to night mode">☾</button>
         <button class="icon-button mobile-back" id="backToChat" aria-label="Back to chat">←</button>
       </div>
 
@@ -22,7 +23,7 @@
       <div class="list-heading"><div><span class="eyebrow">YOUR SPACE</span><h2>Conversations</h2></div><button class="add-button" id="addContactButton" title="Start a direct chat" aria-label="Start a direct chat">+</button></div>
       <label class="search-box"><span>⌕</span><input id="searchInput" type="search" placeholder="Find a conversation" autocomplete="off"></label>
       <div class="conversation-list" id="conversationList" aria-label="Conversations"></div>
-      <div class="sidebar-bottom"><span class="tiny-logo">W!</span><span>Made for the everyday hello.</span><button id="newGroupButton" class="text-button">＋ New group</button></div>
+      <div class="sidebar-bottom"><span class="tiny-logo">W!</span><button id="appearanceButton" class="text-button" type="button">Appearance</button><button id="newGroupButton" class="text-button">＋ New group</button></div>
     </aside>
 
     <section class="chat-panel" id="chatPanel" aria-label="Chat">
@@ -76,4 +77,9 @@
   </dialog>
   <dialog class="small-dialog" id="inviteDialog" aria-labelledby="inviteTitle">
     <form id="inviteForm" class="small-dialog-card"><button type="button" class="dialog-close icon-button" data-close="inviteDialog" aria-label="Close">×</button><span class="eyebrow">GROW YOUR GROUP</span><h2 id="inviteTitle">Add people to the conversation.</h2><p>Enter one or more existing WhatUp! usernames, separated by commas.</p><label class="field-label" for="inviteInput">Usernames</label><input class="auth-input" id="inviteInput" required placeholder="alex, sam_2"><button class="primary-button auth-submit" type="submit">Send invites <span>→</span></button></form>
+  </dialog>  <dialog class="small-dialog" id="appearanceDialog" aria-labelledby="appearanceTitle">
+    <div class="small-dialog-card"><button type="button" class="dialog-close icon-button" data-close="appearanceDialog" aria-label="Close">×</button><span class="eyebrow">MAKE IT YOURS</span><h2 id="appearanceTitle">Appearance</h2><p>Saved on this device.</p>
+      <div class="appearance-section"><span class="field-label">Mode</span><div class="mode-toggle" role="group" aria-label="Day or night mode"><button type="button" data-theme-choice="day" aria-pressed="true">☀ Day</button><button type="button" data-theme-choice="night" aria-pressed="false">☾ Night</button></div></div>
+      <div class="appearance-section"><span class="field-label">Chat wallpaper</span><div class="swatches" id="wallpaperSwatches" role="group" aria-label="Chat wallpaper colour"></div></div>
+    </div>
   </dialog>

@@ -24,7 +24,8 @@
 3. **Message encoding and speed (about 45 seconds):** Send a line containing Arabic text, quotes, braces, backslash, literal `\n`, literal `\t`, and a real line break. Send two messages quickly; confirm they arrive separately and unchanged.
 4. **Offline sync (about 60 seconds):** Put Phone B in airplane mode. From Phone A, send B two or three messages. Restore B’s network without refreshing the page; wait for the missed messages to appear once.
 5. **Multiple clients and disconnect handling (about 45 seconds):** Keep A/B/C chatting, then close one phone’s browser tab. Show the server still delivers between the others and the connection count decreases.
-6. **Group chat and receipts (about 45 seconds):** Create/open a group, invite an existing account, send a group message, and leave from one member. For a direct message, show sent, delivered, then read ticks; send another message and show the older one stays blue.
+6. **Group chat and receipts (about 45 seconds):** Create/open a group, invite an existing account, send a group message, and leave from one member. For a direct message, show sent, delivered, then read ticks; send another message and show the older one keeps its bold read ticks.
+   *Appearance (10 seconds, optional):* tap ☾ in the sidebar for night mode, then **Appearance** to change the chat wallpaper colour. Both are saved per phone.
 7. **Protocol comparison if time allows (about 30 seconds):** On Phone A, tap **HTTP + SSE** in the Protocol card. Show `/stats.html`: one WebSocket connection drops and one SSE connection appears. Send a direct message A → B and reply B → A; both arrive. Point at the RTT readout under the switch, which keeps separate round-trip averages for WebSocket and HTTP. Switch back to WebSocket before group chat.
 
 ## If the TA asks for the HTTP/SSE protocol

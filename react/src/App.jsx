@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import shell from './chat-shell.html?raw';
 import './styles.css';
+import './theme.css';
+import { bindAppearanceControls } from './appearance.js';
 
 /**
  * React owns the application mount point and renders the existing WhatUp UI.
@@ -10,6 +12,7 @@ import './styles.css';
 export default function App() {
   useEffect(() => {
     let cancelled = false;
+    bindAppearanceControls();
     import('./legacy-client.js').catch((error) => {
       if (!cancelled) console.error('Could not start the WhatUp chat client.', error);
     });
