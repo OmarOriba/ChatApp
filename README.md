@@ -96,7 +96,7 @@ The committed test suite covers registration/password hashing, message retry de-
 - The three-page design description is [`docs/Design-Document.pdf`](docs/Design-Document.pdf); its editable source is [`docs/Design-Document.html`](docs/Design-Document.html).
 - Use [`docs/Demo-Run-Sheet.md`](docs/Demo-Run-Sheet.md) to rehearse the five-minute live demonstration and the phone/network checks.
 - Member 1: Abdelhamid Hesham — WebSocket server, group-chat routing, receipts, and the committed WhatUp! client.
-- Member 2: Laila Elyamanay — browser reliability (outbox with ack timeout and same-id resend, offline queue), the WebSocket / HTTP + SSE protocol switch, the in-browser round-trip latency readout, day/night mode and solid-colour chat wallpapers in the team palette (white, teal #8dadb3, grey #6a6a6a, black), the architecture diagram (`docs/architecture.svg`/`.png`), the design PDF, and the demo.
+- Member 2: Laila Elyamanay — browser reliability (outbox with ack timeout and same-id resend, offline queue), the WebSocket / HTTP + SSE protocol switch, the in-browser round-trip latency readout, day/night mode and solid-colour chat wallpapers in the team palette (white, teal #8dadb3, grey #6a6a6a, black), the architecture diagram (`docs/architecture.svg`/`.png`) added to the design PDF, and the demo.
 - Member 3: Ahmad Abdelmonem — account registration, BCrypt, H2 persistence, message sequencing, and offline history.
 - Member 4: Omar Oriba — REST/SSE protocol, monitoring dashboard, load-test tool, and performance report.
 
