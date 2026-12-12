@@ -24,6 +24,8 @@ flowchart LR
 
 The server binds to `0.0.0.0:8080`, so other devices on the same Wi-Fi network can reach it. On a phone, open `http://<server-laptop-IPv4>:8080`. The database file is stored under `./data/chatapp`.
 
+![Architecture](docs/architecture.png)
+
 ## Network and transport
 
 - Wi-Fi connects the laptop and client devices on the local network; use the laptop’s IPv4 address from `ipconfig` on phones.
@@ -44,7 +46,7 @@ Connect to `ws://<host>:8080/chat`. The browser client sends JSON messages with 
 | `join`, `invite`, `leave` | Join a group, add an existing account, or leave a group. |
 | `ack`, `history`, `groupList`, `error` | Server responses for login, accepted message IDs, sync completion, membership and failures. |
 
-New chat messages are saved before a delivery event is published. Repeating an ID returns its original sequence number without delivering a duplicate. On reconnect, clients sync history automatically. The WhatUp! interface also displays one gray tick for sent, two gray for delivered, and two blue for read; each message retains its own highest receipt state.
+New chat messages are saved before a delivery event is published. Repeating an ID returns its original sequence number without delivering a duplicate. On reconnect, clients sync history automatically. The WhatUp! interface also displays one faded tick for sent, two faded ticks for delivered, and two bold ticks for read; each message retains its own highest receipt state.
 
 ## Application protocol 2: HTTP REST and Server-Sent Events
 
@@ -58,7 +60,7 @@ The HTTP endpoints use the same `Message` model and `MessageService` as WebSocke
 | `GET /api/stream?user=NAME&after=SEQ` | Receive live `chat` events; browser reconnects use `Last-Event-ID` to replay missed messages. |
 | `GET /stats` | Read live monitoring counters. |
 
-WebSocket combines send and receive on one connection. HTTP separates message submission and history requests from the open SSE receive stream. The load tool exercises both paths; the WhatUp! browser UI currently uses WebSocket.
+WebSocket combines send and receive on one connection. HTTP separates message submission and history requests from the open SSE receive stream. The load tool exercises both paths. In the WhatUp! sidebar, the **Protocol** switch moves the browser between WebSocket and HTTP + SSE: login is checked on the WebSocket door, then HTTP mode sends with `POST /api/messages` and receives on one `EventSource` stream. Group chat and read receipts stay on WebSocket.
 
 ## Additional features
 
@@ -94,7 +96,7 @@ The committed test suite covers registration/password hashing, message retry de-
 - The three-page design description is [`docs/Design-Document.pdf`](docs/Design-Document.pdf); its editable source is [`docs/Design-Document.html`](docs/Design-Document.html).
 - Use [`docs/Demo-Run-Sheet.md`](docs/Demo-Run-Sheet.md) to rehearse the five-minute live demonstration and the phone/network checks.
 - Member 1: Abdelhamid Hesham — WebSocket server, group-chat routing, receipts, and the committed WhatUp! client.
-- Member 2: Laila Elyamanay — frontend/demo role in the team plan; confirm her actual contribution and commit it under her GitHub account before evaluation.
+- Member 2: Laila Elyamanay — browser reliability (outbox with ack timeout and same-id resend, offline queue), the WebSocket / HTTP + SSE protocol switch, the in-browser round-trip latency readout, day/night mode and solid-colour chat wallpapers in the team palette (white, teal #8dadb3, grey #6a6a6a, black), the architecture diagram (`docs/architecture.svg`/`.png`), the design PDF, and the demo.
 - Member 3: Ahmad Abdelmonem — account registration, BCrypt, H2 persistence, message sequencing, and offline history.
 - Member 4: Omar Oriba — REST/SSE protocol, monitoring dashboard, load-test tool, and performance report.
 

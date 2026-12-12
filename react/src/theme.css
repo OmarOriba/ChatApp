@@ -1,0 +1,150 @@
+/*
+ * WhatUp! theme layer (Member 2).
+ * Palette: white #ffffff · teal #8dadb3 · grey #6a6a6a · black #000000.
+ * Loaded after styles.css: it keeps the layout and only replaces colours.
+ * Day / night is set by <html data-theme="day|night">; the chat wallpaper by --wall.
+ */
+:root,
+:root[data-theme="day"] {
+  --white: #ffffff; --teal: #8dadb3; --grey: #6a6a6a; --black: #000000;
+  --page: var(--teal);
+  --surface: #ffffff;
+  --surface-2: #eef3f4;            /* teal mixed into white */
+  --line: #d1dee0;
+  --text: #000000;
+  --muted: #6a6a6a;
+  --accent: #8dadb3;
+  --accent-soft: #dde8ea;
+  --strong: #000000;               /* primary buttons, own bubbles */
+  --on-strong: #ffffff;
+  --mine-bg: #000000; --mine-text: #ffffff;
+  --theirs-bg: #ffffff; --theirs-text: #000000; --theirs-line: #b9cdd1;
+  --wall-default: #e8eff0;
+  --shadow: 0 30px 90px rgba(0, 0, 0, .18);
+  color-scheme: light;
+}
+:root[data-theme="night"] {
+  --page: #000000;
+  --surface: #000000;
+  --surface-2: #121617;
+  --line: #273033;
+  --text: #ffffff;
+  --muted: #8dadb3;
+  --accent: #8dadb3;
+  --accent-soft: #1b2426;
+  --strong: #8dadb3;
+  --on-strong: #000000;
+  --mine-bg: #8dadb3; --mine-text: #000000;
+  --theirs-bg: #1a2123; --theirs-text: #ffffff; --theirs-line: #2f3b3e;
+  --wall-default: #0b0f10;
+  --shadow: 0 30px 90px rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+/* Wallpaper: --wall is set from JavaScript; tone decides the colour of text drawn on it. */
+:root { --wall: var(--wall-default); --on-wall: var(--muted); --on-wall-line: var(--line); }
+:root[data-wall-tone="dark"] { --on-wall: #ffffff; --on-wall-line: rgba(255, 255, 255, .25); }
+:root[data-wall-tone="light"] { --on-wall: #3d3d3d; --on-wall-line: rgba(0, 0, 0, .15); }
+
+:root { color: var(--text); background: var(--page); }
+body { background: var(--page); transition: background .25s; }
+.app-shell { border-color: var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.sidebar { background: var(--surface); border-right-color: var(--line); }
+.brand-name { color: var(--text); }
+.brand-name span { color: var(--accent); }
+.brand-caption, .eyebrow, .sidebar-bottom, .conversation-meta, .terms-note { color: var(--muted); }
+.brand-logo, .auth-logo, .empty-art img { filter: grayscale(1) contrast(1.15); }
+
+.profile-card, .transport-card, .search-box { border-color: var(--line); background: var(--surface); }
+.profile-copy strong, .list-heading h2, .conversation-copy strong { color: var(--text); }
+.profile-copy > span, .conversation-copy span, .latency-label { color: var(--muted); }
+.status-dot { background: var(--grey); }
+.status-dot.online { background: var(--teal); box-shadow: 0 0 0 3px rgba(141, 173, 179, .35); }
+
+.avatar { background: var(--accent); color: var(--black); }
+.avatar-self { background: var(--strong); color: var(--on-strong); }
+.message-avatar { background: var(--accent-soft); color: var(--text); }
+
+.icon-button { color: var(--muted); }
+.icon-button:hover { background: var(--accent-soft); color: var(--text); }
+.add-button, .tiny-logo { background: var(--strong); color: var(--on-strong); }
+.add-button:hover { background: var(--accent); color: var(--black); }
+.search-box input { color: var(--text); }
+.search-box input::placeholder, .composer input::placeholder, .auth-input::placeholder { color: var(--muted); }
+.search-box { color: var(--muted); }
+
+.conversation-row:hover { background: var(--surface-2); }
+.conversation-row.selected { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--strong); }
+.unread-pill { background: var(--strong); color: var(--on-strong); }
+.sidebar-bottom { border-top-color: var(--line); }
+.text-button { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+.profile-action { border-color: var(--line); background: var(--surface); color: var(--text); }
+.profile-action:hover { background: var(--accent-soft); }
+.transport-toggle, .auth-tabs { background: var(--surface-2); }
+.transport-toggle button, .auth-tab { color: var(--muted); }
+.transport-toggle button.selected, .auth-tab.selected { background: var(--strong); color: var(--on-strong); box-shadow: none; }
+
+.primary-button, .send-button { background: var(--strong); color: var(--on-strong); box-shadow: 0 8px 20px rgba(0, 0, 0, .18); }
+.primary-button:hover { box-shadow: 0 11px 25px rgba(0, 0, 0, .28); }
+.send-button b { background: rgba(141, 173, 179, .35); }
+:root[data-theme="night"] .send-button b { background: rgba(0, 0, 0, .2); }
+
+/* Chat panel + wallpaper */
+.chat-panel { background: var(--wall); transition: background .25s; }
+.empty-state h1 { color: var(--on-wall); }
+.empty-state p { color: var(--on-wall); opacity: .85; }
+.empty-state .eyebrow { color: var(--on-wall); }
+.art-orbit, .orbit-two { border-color: var(--on-wall-line); }
+.chat-header { background: var(--surface); border-bottom-color: var(--line); }
+.chat-heading h1 { color: var(--text); }
+.chat-subtitle, .secure-label { color: var(--muted); }
+.secure-label span { color: var(--accent); }
+.date-divider { color: var(--on-wall); }
+.date-divider:before, .date-divider:after { background: var(--on-wall-line); }
+.message-author, .message-time { color: var(--on-wall); }
+.message-bubble { border-color: var(--theirs-line); background: var(--theirs-bg); color: var(--theirs-text); }
+.mine .message-bubble { border-color: var(--mine-bg); background: var(--mine-bg); color: var(--mine-text); }
+.system-note { background: var(--surface); color: var(--muted); border: 1px solid var(--line); }
+.receipt-ticks { color: var(--on-wall); opacity: .7; }
+.receipt-ticks.read { color: var(--on-wall); opacity: 1; text-shadow: 0 0 1px currentColor; }
+.receipt-ticks.failed { color: #c0392b; opacity: 1; }
+.message-bubble.failed { border-color: #c0392b; }
+.composer { border-color: var(--line); background: var(--surface); box-shadow: 0 7px 24px rgba(0, 0, 0, .12); }
+.composer input { background: transparent; color: var(--text); }
+.composer-hint { color: var(--muted); }
+
+:root[data-wall="teal"] .mine .message-bubble { border-color: var(--black); }
+:root[data-wall="teal"][data-theme="night"] .mine .message-bubble { background: var(--black); color: var(--white); }
+
+/* Dialogs, menus, toast */
+.toast, .group-menu { border-color: var(--line); background: var(--surface); color: var(--text); }
+.group-menu button { color: var(--text); }
+.group-menu button:hover { background: var(--surface-2); }
+.auth-card, .small-dialog-card { background: var(--surface); }
+.auth-card h1, .small-dialog-card h2, .field-label { color: var(--text); }
+.auth-description, .small-dialog-card > p { color: var(--muted); }
+.auth-input { border-color: var(--line); background: var(--surface-2); color: var(--text); }
+.auth-input:focus { border-color: var(--strong); box-shadow: 0 0 0 3px rgba(141, 173, 179, .4); }
+.auth-dialog::backdrop, .small-dialog::backdrop { background: rgba(0, 0, 0, .55); }
+@media (max-width: 850px) { body { background: var(--surface); } }
+@media (max-width: 620px) { .chat-panel { background: var(--wall); } }
+
+/* Appearance controls */
+.theme-toggle { margin-left: auto; font-size: 17px; }
+.brand-row > .theme-toggle + .mobile-back { margin-left: 0; }
+.appearance-section { margin-top: 16px; }
+.mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 4px; border-radius: 11px; background: var(--surface-2); }
+.mode-toggle button { height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 11px 'DM Sans', sans-serif; cursor: pointer; }
+.mode-toggle button.selected { background: var(--strong); color: var(--on-strong); }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.swatch { display: grid; gap: 6px; justify-items: center; padding: 0; border: 0; background: none; color: var(--muted); font: 500 10px 'DM Sans', sans-serif; cursor: pointer; }
+.swatch i { display: block; width: 100%; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; }
+.swatch.selected i { outline: 2px solid var(--strong); outline-offset: 2px; }
+.swatch.selected { color: var(--text); font-weight: 700; }
+.swatch:focus-visible i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sidebar-bottom #newGroupButton { margin-left: 14px; }
+/* Keep bubbles visible when the wallpaper matches their colour. */
+:root[data-theme="day"][data-wall="black"] .mine .message-bubble,
+:root[data-theme="day"][data-wall="ink"] .mine .message-bubble { border-color: var(--teal); background: var(--teal); color: var(--black); }
+:root[data-theme="night"][data-wall="ink"] .message-bubble:not(.mine *) { border-color: #3d4b4e; background: #2a3437; }
+:root[data-theme="night"][data-wall="grey"] .message-bubble:not(.mine *) { border-color: #000; background: #000; }

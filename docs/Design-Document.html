@@ -8,21 +8,21 @@
   @page { size: A4; margin: 13mm 15mm 13mm; }
   :root { --ink:#18363b; --muted:#5d777b; --teal:#1499a5; --cyan:#28c1cf; --line:#d8e8e9; --pale:#edf8f8; --navy:#163e48; }
   * { box-sizing:border-box; }
-  html,body { margin:0; padding:0; color:var(--ink); font:11.2pt/1.34 "Segoe UI",Arial,sans-serif; }
+  html,body { margin:0; padding:0; color:var(--ink); font:11pt/1.27 "Segoe UI",Arial,sans-serif; }
   .page { position:relative; page-break-after:always; break-after:page; padding:0 0 8mm; }
   .page:last-child { page-break-after:auto; }
   .topline { display:flex; align-items:center; gap:10px; padding-bottom:8px; border-bottom:2px solid var(--cyan); color:var(--muted); font-size:9pt; letter-spacing:.6px; text-transform:uppercase; }
   .mark { display:grid; width:25px; height:25px; place-items:center; border-radius:8px; background:var(--cyan); color:white; font-size:11pt; font-weight:800; }
-  h1 { margin:17px 0 3px; color:var(--navy); font-size:25pt; line-height:1.08; letter-spacing:-.5px; }
-  .subtitle { margin:0 0 16px; color:var(--muted); font-size:11pt; }
-  h2 { margin:16px 0 6px; color:var(--teal); font-size:15pt; line-height:1.15; }
+  h1 { margin:12px 0 2px; color:var(--navy); font-size:25pt; line-height:1.08; letter-spacing:-.5px; }
+  .subtitle { margin:0 0 10px; color:var(--muted); font-size:11pt; }
+  h2 { margin:11px 0 5px; color:var(--teal); font-size:15pt; line-height:1.15; }
   h3 { margin:11px 0 4px; color:var(--navy); font-size:11.5pt; }
   p { margin:4px 0 7px; }
   ul { margin:4px 0 8px; padding-left:20px; }
-  li { margin:2px 0; padding-left:1px; }
-  table { width:100%; margin:7px 0 9px; border-collapse:collapse; font-size:9.7pt; line-height:1.25; }
+  li { margin:1px 0; padding-left:1px; }
+  table { width:100%; margin:5px 0 7px; border-collapse:collapse; font-size:9.7pt; line-height:1.25; }
   th { background:var(--navy); color:#fff; font-weight:700; text-align:left; }
-  th,td { padding:6px 7px; border:1px solid var(--line); vertical-align:top; }
+  th,td { padding:4px 7px; border:1px solid var(--line); vertical-align:top; }
   tr:nth-child(even) td { background:#f7fbfb; }
   .callout { margin:8px 0; padding:8px 10px; border-left:3px solid var(--cyan); border-radius:0 7px 7px 0; background:var(--pale); }
   .flow { display:grid; grid-template-columns:1fr 18px 1fr 18px 1fr; align-items:stretch; gap:4px; margin:8px 0 11px; }
@@ -45,11 +45,7 @@
 
   <h2>1. System design</h2>
   <p>WhatUp! is a mobile-friendly browser chat. One laptop runs a Spring Boot server, and phones or desktop browsers connect over the same local network. The server binds to <code>0.0.0.0:8080</code>; the browser opens <code>http://&lt;laptop-IPv4&gt;:8080</code>.</p>
-  <div class="flow">
-    <div class="node"><b>Browser clients</b>WhatUp! UI<br>contacts · groups · receipts</div><div class="arrow">↔</div>
-    <div class="node"><b>Spring Boot</b>WebSocket · REST · SSE<br>services · monitoring</div><div class="arrow">↔</div>
-    <div class="node"><b>File-backed H2</b>accounts · messages<br>sequence · receipts</div>
-  </div>
+  <img src="architecture.png" alt="Architecture: browser clients reach one Spring Boot server over Wi-Fi and TCP; ChatHandler and MessageController share MessageService and the H2 database" style="display:block;width:74%;margin:2px auto 4px;border:1px solid var(--line);border-radius:8px">
   <ul>
     <li><b>Network and link:</b> team devices use Wi-Fi or a phone hotspot. The server’s IPv4 address is used by other devices; firewall permission may be needed on the private network.</li>
     <li><b>Transport:</b> both protocols use TCP. WebSocket upgrades HTTP to a persistent, full-duplex connection. HTTP uses request/response calls plus an SSE connection for live server push.</li>
@@ -93,13 +89,14 @@
     <li>For reconnect, the SSE browser sends <code>Last-Event-ID</code>; the server replays later messages. First connection can supply <code>?after=SEQ</code>.</li>
     <li>REST requests send messages and fetch history. The long-lived SSE stream receives new messages. WebSocket carries both directions over one persistent connection.</li>
   </ul>
-  <div class="callout"><b>Implemented scope:</b> the WhatUp! browser interface currently uses WebSocket. REST/SSE is implemented and exercised by the load tool for direct-message traffic; HTTP/SSE group fan-out and a browser protocol switch are not implemented.</div>
+  <div class="callout"><b>Browser protocol switch:</b> the sidebar toggles WebSocket / HTTP + SSE. Login is checked on the WebSocket door, then HTTP mode sends with <code>POST</code> and receives on one <code>EventSource</code>. Groups and receipts stay on WebSocket.</div>
 
   <h2>4. Persistence and reliability choices</h2>
   <ul>
     <li><b>Accounts:</b> `RegistrationService` normalizes usernames to lowercase, enforces uniqueness and validation, and stores BCrypt password hashes rather than raw passwords.</li>
     <li><b>Messages:</b> file-backed H2 at <code>./data/chatapp</code> stores users, messages and database-generated sequence numbers. The sequence allows ordered history after reconnect or restart.</li>
     <li><b>Idempotency:</b> a message ID is the retry key. Saving an existing ID returns the original row and avoids a second delivery event.</li>
+    <li><b>Browser outbox:</b> a message keeps its UUID in a saved outbox until acked; no ack in 4 s resends the same ID, and offline messages send on reconnect.</li>
     <li><b>Connection handling:</b> WebSocket and SSE sessions are tracked independently. Closing one removes only that session; other clients continue to chat.</li>
     <li><b>Message ticks:</b> direct-message receipt states are persisted and only move forward: sent → delivered → read. The UI stores the maximum receipt per message so later traffic does not gray an older read message.</li>
   </ul>
