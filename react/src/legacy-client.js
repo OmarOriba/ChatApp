@@ -14,7 +14,7 @@
   const CONTACTS_KEY = 'whatup.contacts.v1';
   const GROUPS_KEY = 'whatup.groups.v1';
   const SEQUENCE_PREFIX = 'whatup.lastSeq.';
-  // Laila (Member 2): settings for reliability (ack timeout, retries) and the protocol switch.
+  // Laila 61-6901 (Member 2): settings for reliability (ack timeout, retries) and the protocol switch.
   const TRANSPORT_KEY = 'whatup.transport';   // 'ws' (protocol 1) or 'http' (protocol 2: REST + SSE)
   const OUTBOX_PREFIX = 'whatup.outbox.';     // unacknowledged messages survive a page refresh
   const ACK_TIMEOUT_MS = 4000;                // no ack within this time -> resend the SAME id
@@ -50,7 +50,7 @@
     try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; }
     catch { return []; }
   }
-  // Laila (Member 2): each account has its own saved conversation list, so signing in as someone
+  // Laila 61-6901 (Member 2): each account has its own saved conversation list, so signing in as someone
   // else in the same browser never shows the previous account's chats.
   function saveLists() {
     if (!listsOwner) return;
@@ -95,14 +95,14 @@
   // Every chat message gets a UUID once, when the user presses Send. It stays in the outbox until
   // the server acknowledges that id. A missing ack means "resend the same id"; the server stores an
   // id only once, so a resend can never create a duplicate.
-  // Laila (Member 2): saves unconfirmed messages in the browser so a refresh does not lose them.
+  // Laila 61-6901 (Member 2): saves unconfirmed messages in the browser so a refresh does not lose them.
   function saveOutbox() {
     if (!username) return;
     const entries = [...outbox.values()].map(entry => entry.payload);
     if (entries.length) localStorage.setItem(OUTBOX_PREFIX + username, JSON.stringify(entries));
     else localStorage.removeItem(OUTBOX_PREFIX + username);
   }
-  // Laila (Member 2): loads this account's unconfirmed messages again after login.
+  // Laila 61-6901 (Member 2): loads this account's unconfirmed messages again after login.
   function restoreOutbox() {
     for (const payload of readList(OUTBOX_PREFIX + username)) {
       if (!payload || !payload.id || outbox.has(payload.id)) continue;
@@ -110,7 +110,7 @@
       receiveMessage({ ...payload, from: username, localState: 'pending' });
     }
   }
-  // Laila (Member 2): sends a message and starts the 4 s timer; no ack means resend with the same ID.
+  // Laila 61-6901 (Member 2): sends a message and starts the 4 s timer; no ack means resend with the same ID.
   function transmit(id) {
     const entry = outbox.get(id);
     if (!entry || entry.failed) return;
@@ -123,7 +123,7 @@
     if (transport === 'ws') socket.send(JSON.stringify(entry.payload));
     else postOverHttp(entry);
   }
-  // Laila (Member 2): sends everything still waiting after we reconnect.
+  // Laila 61-6901 (Member 2): sends everything still waiting after we reconnect.
   function flushOutbox() {
     for (const [id, entry] of outbox) {
       if (entry.failed) continue;
@@ -131,7 +131,7 @@
       transmit(id);
     }
   }
-  // Laila (Member 2): gives up after 6 tries and shows the red mark.
+  // Laila 61-6901 (Member 2): gives up after 6 tries and shows the red mark.
   function markFailed(id) {
     const entry = outbox.get(id);
     if (entry) { entry.failed = true; clearTimeout(entry.timer); }
@@ -140,7 +140,7 @@
     renderMessages(); renderConversations();
     toast('A message could not be delivered. Tap it to try again.');
   }
-  // Laila (Member 2): tapping a failed message sends it again with the same ID.
+  // Laila 61-6901 (Member 2): tapping a failed message sends it again with the same ID.
   function retryMessage(id) {
     const entry = outbox.get(id);
     if (!entry) return;
@@ -150,7 +150,7 @@
     renderMessages();
     transmit(id);
   }
-  /** Laila (Member 2): ack from either protocol: {id, seq}. Clears the outbox entry and records the round-trip time. */
+  /** Laila 61-6901 (Member 2): ack from either protocol: {id, seq}. Clears the outbox entry and records the round-trip time. */
   function handleAck(id, seq) {
     const entry = outbox.get(id);
     if (entry) {
@@ -171,7 +171,7 @@
   }
 
   // ---------------------------------------------------------------- protocol 2: HTTP REST + SSE
-  // Laila (Member 2): protocol 2 sending: HTTP POST, and the response is the ack.
+  // Laila 61-6901 (Member 2): protocol 2 sending: HTTP POST, and the response is the ack.
   async function postOverHttp(entry) {
     const controller = new AbortController();
     const abort = setTimeout(() => controller.abort(), ACK_TIMEOUT_MS - 250);
@@ -193,7 +193,7 @@
     clearTimeout(sseRetryTimer);
     if (eventSource) { const source = eventSource; eventSource = null; source.close(); }
   }
-  // Laila (Member 2): protocol 2 receiving: one open SSE stream from the server.
+  // Laila 61-6901 (Member 2): protocol 2 receiving: one open SSE stream from the server.
   function startSse() {
     stopSse();
     // ?after= replays what we missed on the first connect; on automatic reconnects the browser
@@ -219,14 +219,14 @@
   }
 
   // ---------------------------------------------------------------- protocol switch + latency
-  // Laila (Member 2): stores each round-trip time (send to ack) for the current protocol.
+  // Laila 61-6901 (Member 2): stores each round-trip time (send to ack) for the current protocol.
   function recordLatency(ms) {
     const samples = latency[transport];
     samples.push(ms);
     if (samples.length > 500) samples.shift();
     renderLatency(ms);
   }
-  // Laila (Member 2): calculates average, min, p95 and max latency.
+  // Laila 61-6901 (Member 2): calculates average, min, p95 and max latency.
   function summarize(samples) {
     if (!samples.length) return null;
     const sorted = [...samples].sort((a, b) => a - b);
@@ -242,7 +242,7 @@
     const describe = mode => { const s = summarize(latency[mode]); return s ? `${TRANSPORT_LABEL[mode]}: avg ${s.avg} ms, p95 ${s.p95} ms, min ${s.min}, max ${s.max} (n=${s.n})` : `${TRANSPORT_LABEL[mode]}: no samples yet`; };
     label.title = `Round-trip time from Send to the server's ack\n${describe('ws')}\n${describe('http')}`;
   }
-  // Laila (Member 2): for the report, type whatupLatency() in the browser console to copy the numbers.
+  // Laila 61-6901 (Member 2): for the report, type whatupLatency() in the browser console to copy the numbers.
   globalThis.whatupLatency = () => ({ ws: summarize(latency.ws), http: summarize(latency.http) });
 
   function updateTransportUi() {
@@ -253,7 +253,7 @@
     });
     renderLatency();
   }
-  // Laila (Member 2): switches between WebSocket and HTTP + SSE, keeping pending messages.
+  // Laila 61-6901 (Member 2): switches between WebSocket and HTTP + SSE, keeping pending messages.
   function switchTransport(mode) {
     if (mode === transport || !TRANSPORT_LABEL[mode]) return;
     transport = mode;
@@ -592,7 +592,7 @@
     });
     $('#passwordInput').autocomplete = registering ? 'new-password' : 'current-password';
   }
-  // Laila (Member 2): creates the message ID once, adds it to the outbox, then sends it.
+  // Laila 61-6901 (Member 2): creates the message ID once, adds it to the outbox, then sends it.
   function sendChat(text) {
     if (!activeConversation || !text.trim()) return;
     if (transport === 'http' && activeConversation.startsWith('group:')) {

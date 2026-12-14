@@ -1,12 +1,12 @@
 /**
- * Laila (Member 2): appearance settings: day / night mode and a solid-colour chat wallpaper.
+ * Laila 61-6901 (Member 2): appearance settings: day / night mode and a solid-colour chat wallpaper.
  * Both are stored in localStorage, so each phone keeps its own choice.
  * They only change <html> attributes and one CSS variable; theme.css does the rest.
  */
 const THEME_KEY = 'whatup.theme';
 const WALL_KEY = 'whatup.wallpaper';
 
-// Laila (Member 2): the wallpaper choices. Solid colours from the palette (white, teal, grey, black) and tints between them.
+// Laila 61-6901 (Member 2): the wallpaper choices. Solid colours from the palette (white, teal, grey, black) and tints between them.
 // tone = colour of the text drawn on top of the wallpaper (times, dividers).
 export const WALLPAPERS = [
   { id: 'default', label: 'Default', color: null, tone: null },
@@ -22,14 +22,14 @@ export const WALLPAPERS = [
 const root = document.documentElement;
 let bound = false;   // React StrictMode runs effects twice in development
 
-// Laila (Member 2): uses the saved mode, or the device's own setting the first time.
+// Laila 61-6901 (Member 2): uses the saved mode, or the device's own setting the first time.
 function savedTheme() {
   const value = localStorage.getItem(THEME_KEY);
   if (value === 'day' || value === 'night') return value;
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
 }
 
-// Laila (Member 2): switches day/night and remembers it.
+// Laila 61-6901 (Member 2): switches day/night and remembers it.
 export function setTheme(theme) {
   root.dataset.theme = theme;
   localStorage.setItem(THEME_KEY, theme);
@@ -38,7 +38,7 @@ export function setTheme(theme) {
   syncControls();
 }
 
-// Laila (Member 2): changes the chat background colour and remembers it.
+// Laila 61-6901 (Member 2): changes the chat background colour and remembers it.
 export function setWallpaper(id) {
   const choice = WALLPAPERS.find(w => w.id === id) || WALLPAPERS[0];
   if (choice.color) {
@@ -53,14 +53,14 @@ export function setWallpaper(id) {
   syncControls();
 }
 
-/** Laila (Member 2): runs before React renders, so the page never flashes the wrong colours. */
+/** Laila 61-6901 (Member 2): runs before React renders, so the page never flashes the wrong colours. */
 export function applySavedAppearance() {
   root.dataset.theme = savedTheme();
   setWallpaper(localStorage.getItem(WALL_KEY) || 'default');
   setTheme(root.dataset.theme);
 }
 
-// Laila (Member 2): updates the buttons to show the selected mode and wallpaper.
+// Laila 61-6901 (Member 2): updates the buttons to show the selected mode and wallpaper.
 function syncControls() {
   const night = root.dataset.theme === 'night';
   const toggle = document.getElementById('themeToggle');
@@ -81,7 +81,7 @@ function syncControls() {
   });
 }
 
-/** Laila (Member 2): connects the buttons to the functions above, once the chat markup exists. */
+/** Laila 61-6901 (Member 2): connects the buttons to the functions above, once the chat markup exists. */
 export function bindAppearanceControls() {
   if (bound) return;
   bound = true;
