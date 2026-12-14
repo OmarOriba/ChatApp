@@ -1,9 +1,10 @@
 /*
- * WhatUp! theme layer (Member 2).
+ * WhatUp! theme layer, by Laila (Member 2).
  * Palette: white #ffffff · teal #8dadb3 · grey #6a6a6a · black #000000.
  * Loaded after styles.css: it keeps the layout and only replaces colours.
  * Day / night is set by <html data-theme="day|night">; the chat wallpaper by --wall.
  */
+/* Laila (Member 2): day mode colours. */
 :root,
 :root[data-theme="day"] {
   --white: #ffffff; --teal: #8dadb3; --grey: #6a6a6a; --black: #000000;
@@ -23,6 +24,7 @@
   --shadow: 0 30px 90px rgba(0, 0, 0, .18);
   color-scheme: light;
 }
+/* Laila (Member 2): night mode colours. */
 :root[data-theme="night"] {
   --page: #000000;
   --surface: #000000;
@@ -40,7 +42,7 @@
   --shadow: 0 30px 90px rgba(0, 0, 0, .6);
   color-scheme: dark;
 }
-/* Wallpaper: --wall is set from JavaScript; tone decides the colour of text drawn on it. */
+/* Laila (Member 2): wallpaper. --wall is set from JavaScript; tone decides the colour of text drawn on it. */
 :root { --wall: var(--wall-default); --on-wall: var(--muted); --on-wall-line: var(--line); }
 :root[data-wall-tone="dark"] { --on-wall: #ffffff; --on-wall-line: rgba(255, 255, 255, .25); }
 :root[data-wall-tone="light"] { --on-wall: #3d3d3d; --on-wall-line: rgba(0, 0, 0, .15); }
@@ -89,7 +91,7 @@ body { background: var(--page); transition: background .25s; }
 .send-button b { background: rgba(141, 173, 179, .35); }
 :root[data-theme="night"] .send-button b { background: rgba(0, 0, 0, .2); }
 
-/* Chat panel + wallpaper */
+/* Laila (Member 2): chat panel, bubbles and ticks on top of the wallpaper */
 .chat-panel { background: var(--wall); transition: background .25s; }
 .empty-state h1 { color: var(--on-wall); }
 .empty-state p { color: var(--on-wall); opacity: .85; }
@@ -116,7 +118,7 @@ body { background: var(--page); transition: background .25s; }
 :root[data-wall="teal"] .mine .message-bubble { border-color: var(--black); }
 :root[data-wall="teal"][data-theme="night"] .mine .message-bubble { background: var(--black); color: var(--white); }
 
-/* Dialogs, menus, toast */
+/* Laila (Member 2): dialogs, menus and pop-up messages */
 .toast, .group-menu { border-color: var(--line); background: var(--surface); color: var(--text); }
 .group-menu button { color: var(--text); }
 .group-menu button:hover { background: var(--surface-2); }
@@ -129,7 +131,7 @@ body { background: var(--page); transition: background .25s; }
 @media (max-width: 850px) { body { background: var(--surface); } }
 @media (max-width: 620px) { .chat-panel { background: var(--wall); } }
 
-/* Appearance controls */
+/* Laila (Member 2): the day/night and wallpaper buttons */
 .theme-toggle { margin-left: auto; font-size: 17px; }
 .brand-row > .theme-toggle + .mobile-back { margin-left: 0; }
 .appearance-section { margin-top: 16px; }
